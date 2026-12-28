@@ -53,6 +53,22 @@ class MadeBy:
     model: str | None = None
 
 
+def models_used(engine) -> list[str]:
+    """List the models behind the clip an engine just returned.
+
+    Args:
+        engine: The speech or voice design engine.
+
+    Returns:
+        Their names, or an empty list when the engine doesn't say. A cloud engine can use more
+        than one, since it speaks a long text in pieces.
+    """
+    if (several := getattr(engine, "models", None)) is not None:
+        return list(several)
+    model = getattr(engine, "model", None)
+    return [model] if model else []
+
+
 def made_by(models, engine) -> MadeBy:
     """Say what made the clip an engine just returned.
 
@@ -63,7 +79,7 @@ def made_by(models, engine) -> MadeBy:
     Returns:
         The engine and, when the engine knows it, the model.
     """
-    return MadeBy(models.engine, getattr(engine, "model", None))
+    return MadeBy(models.engine, ", ".join(models_used(engine)) or None)
 
 
 class SpeechEngine(LargeModel, Protocol):

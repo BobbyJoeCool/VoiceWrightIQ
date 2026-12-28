@@ -181,13 +181,15 @@ def hailiq_settings(path: Path) -> tuple[str, str]:
         path: The config file.
 
     Returns:
-        The base URL and the key. The key is empty when there is none.
+        The base URL and the key. The key is empty when there is none. The URL is empty when the
+        config file can't be read and the environment has none: a key from the environment must
+        not go to the default address when the user set another.
     """
     try:
         config = load_config(path)
         url, key = config.hailiq_url, config.hailiq_key
     except ConfigError:
-        url, key = DEFAULT_HAILIQ_URL, ""
+        url, key = "", ""
     return (
         os.environ.get(HAILIQ_URL_ENV, "").strip() or url,
         os.environ.get(HAILIQ_KEY_ENV, "").strip() or key,

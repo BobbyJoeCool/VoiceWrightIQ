@@ -190,6 +190,7 @@ Designing and speaking can run in the cloud through HailIQ (ADR `docs/adr/0004-c
 
 - The user picks the Engine on the page: this Mac, Free cloud, or Paid cloud. The picker appears only when a HailIQ key is set, and the page remembers the choice.
 - Every request that starts a job names its Engine with `?engine=`; the default is `local`. A cloud Engine without a key returns HTTP 503 and starts no job.
+- A cloud job asked for by another website returns HTTP 403.
 - A failed cloud job reports why. It is never redone on another Engine.
 - Free cloud never calls a paid model. Paid cloud uses only providers that don't train on what they are sent.
 - Cloud speech takes exaggeration up to 1. A higher value returns HTTP 409 before anything is sent.

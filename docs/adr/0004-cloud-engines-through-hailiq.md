@@ -17,4 +17,6 @@ This Mac stays the default engine. The user picks Free cloud or Paid cloud on th
 - Free cloud requests use HailIQ's `free` mode and accept providers that may train on the text. Paid cloud requests use `paid` mode and only providers that don't train on it. The page says so next to the picker.
 - An engine is offered only while HailIQ has a model for both designing and speaking that its rules allow. At the time of writing no free model does both, so Free cloud is listed as not available.
 - The hosted Chatterbox takes exaggeration only up to 1; the local one goes to 2. A preset set higher is refused before anything is sent, not quietly lowered.
+- Another website open in the browser could post to a local address, so a cloud job is refused unless the request comes from Voicewright's own page or a program on this Mac.
+- Once the open page has gone back to this Mac, for example because HailIQ was down, only the user turns a cloud engine on again.
 - Long lines are split at sentence ends and sent in pieces, because the hosted model stops after about 40 seconds of speech.

@@ -611,22 +611,45 @@ def create_app(
             raise HTTPException(404, f"no job {job_id}; it may have finished long ago")
         return job
 
+    def from_this_mac(request: Request) -> bool:
+        """Tell whether a request came from Voicewright's own page or a program on this Mac.
+
+        Any website open in a browser can send a POST to a local address. Its browser then names
+        the site in Origin, or, if the site's name was pointed at this Mac, in Host.
+
+        Args:
+            request: The request.
+
+        Returns:
+            Whether it may start work that sends data out or costs money.
+        """
+        host = request.headers.get("host", "")
+        origin = request.headers.get("origin")
+        return request.url.hostname in ("127.0.0.1", "localhost", "::1") and (
+            origin is None or origin == f"{request.url.scheme}://{host}"
+        )
+
     def chosen_models(
+        request: Request,
         engine: Annotated[Literal["local", "free", "paid"], Query()] = "local",
     ) -> ModelManager | CloudModels:
         """What a job runs on: this Mac unless the request itself names a cloud engine.
 
         Args:
+            request: The request, checked for who sent it.
             engine: The `engine` query parameter.
 
         Returns:
             The model manager, or its cloud counterpart.
 
         Raises:
-            HTTPException: 503 when a cloud engine is asked for without a HailIQ key.
+            HTTPException: 403 when another website asks for a cloud engine, and 503 when there
+                is no HailIQ key.
         """
         if engine == LOCAL:
             return models
+        if not from_this_mac(request):
+            raise HTTPException(403, "only Voicewright's own page can use the cloud engines")
         if not cloud.is_set_up():
             raise HTTPException(
                 503, f"the cloud engines need a HailIQ key; put one in {config_path} as hailiq_key"

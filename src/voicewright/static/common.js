@@ -161,12 +161,14 @@ window.Voicewright = (() => {
    * Ask which engines there are and fill the picker, keeping the user's choice. An engine that
    * can't be used is listed but can't be picked; if it was the choice, the picker shows this Mac.
    * Without a HailIQ key there is nothing to pick, and the picker stays hidden.
+   * @param {boolean} [opening] - Whether the page is just opening, so last visit's choice counts.
+   *   Later on it doesn't: once the page has shown this Mac, only the user turns the cloud on.
    * @returns {Promise<void>}
    */
-  async function refreshEngines() {
+  async function refreshEngines(opening = false) {
     engines = await api("GET", "/engines");
     let wanted = chosenEngine();
-    if (wanted === LOCAL) {
+    if (opening && wanted === LOCAL) {
       try {
         wanted = localStorage.getItem(SAVED_ENGINE) ?? LOCAL;
       } catch {
@@ -201,7 +203,7 @@ window.Voicewright = (() => {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshEngines().catch(() => {});
   });
-  refreshEngines().catch(() => {}); // the picker stays hidden, and jobs run on this Mac
+  refreshEngines(true).catch(() => {}); // the picker stays hidden, and jobs run on this Mac
 
   const isBusy = () => !$("job").hidden;
 

@@ -1,7 +1,7 @@
 """The cloud engines through the API, on a fake HailIQ: what is sent, when, and what is kept."""
 
 import pytest
-from scripts import generated_output, saved_voice
+from scripts import add_sound, generated_output, saved_voice
 from voices import designed_draft, get_draft, run_job, succeeded
 
 from voicewright.hailiq import CloudUnavailable, Route
@@ -23,6 +23,7 @@ def on(cloud):
 
 
 def test_without_a_key_only_this_mac_is_offered(client, cloud):
+    """Without a key the cloud is neither offered nor usable."""
     assert [e["id"] for e in client.get("/engines").json()] == ["local"]
 
     refused = client.post("/voices/design?engine=paid", json={"description": LOOKS})
@@ -33,6 +34,7 @@ def test_without_a_key_only_this_mac_is_offered(client, cloud):
 
 
 def test_engines_say_what_they_do_with_the_text_and_why_one_cant_be_used(client, on):
+    """The page gets each engine's privacy note and any problem."""
     on.unusable = {"free": "HailIQ has no free model"}
 
     local, free, paid = client.get("/engines").json()
@@ -44,6 +46,7 @@ def test_engines_say_what_they_do_with_the_text_and_why_one_cant_be_used(client,
 
 
 def test_nothing_is_sent_unless_the_request_names_a_cloud_engine(client, on):
+    """A key alone sends nothing: this Mac stays the default."""
     voice = saved_voice(client)
     output = generated_output(client, voice, "Hello.")
 
@@ -53,6 +56,7 @@ def test_nothing_is_sent_unless_the_request_names_a_cloud_engine(client, on):
 
 @pytest.mark.parametrize(("engine", "route"), [("free", FREE), ("paid", PAID)])
 def test_design_in_the_cloud(client, on, fakes, engine, route):
+    """Each engine sends its own route, and every take records what made it."""
     status = run_job(client, f"/voices/design?engine={engine}", {"description": LOOKS})
     draft = get_draft(client, succeeded(status)["draft_id"])
 
@@ -67,6 +71,7 @@ def test_design_in_the_cloud(client, on, fakes, engine, route):
 
 
 def test_a_cloud_voice_is_saved_like_any_other_and_speaks_on_either_engine(client, on, fakes):
+    """A Voice isn't tied to the engine that designed it."""
     draft_id = succeeded(run_job(client, "/voices/design?engine=paid", {"description": LOOKS}))[
         "draft_id"
     ]
@@ -95,6 +100,7 @@ def test_a_cloud_voice_is_saved_like_any_other_and_speaks_on_either_engine(clien
 
 
 def test_every_way_to_make_a_take_can_use_the_cloud(client, on, fakes):
+    """No job route quietly ignores the chosen engine."""
     draft = designed_draft(client)
     voice = saved_voice(client)
     here = len(fakes.calls)
@@ -119,6 +125,7 @@ def test_every_way_to_make_a_take_can_use_the_cloud(client, on, fakes):
 
 
 def test_accepting_a_cloud_retune_keeps_what_made_the_clip(client, on):
+    """A retune changes values, not the clip, so the clip's origin stays."""
     voice = saved_voice(client)
     path = f"/voices/{voice['id']}/presets/angry/retune?engine=paid"
     take = succeeded(run_job(client, path, {"exaggeration": 0.9, "cfg": 0.2}))["take"]
@@ -130,6 +137,7 @@ def test_accepting_a_cloud_retune_keeps_what_made_the_clip(client, on):
 
 
 def test_a_cloud_failure_is_reported_and_nothing_else_is_tried(client, on, fakes):
+    """A failed cloud job never falls back to another engine."""
     voice = saved_voice(client)
     here = len(fakes.calls)
     on.fail = CloudUnavailable("HailIQ said: monthly cap reached")
@@ -143,6 +151,7 @@ def test_a_cloud_failure_is_reported_and_nothing_else_is_tried(client, on, fakes
 
 
 def test_a_design_refused_at_the_first_clip_leaves_no_empty_draft(client, on):
+    """There would be nothing in it to resume."""
     on.fail = CloudUnavailable("HailIQ refused Voicewright's key")
 
     assert (
@@ -153,6 +162,7 @@ def test_a_design_refused_at_the_first_clip_leaves_no_empty_draft(client, on):
 
 
 def test_values_only_this_mac_can_speak_are_refused_before_anything_is_sent(client, on):
+    """Too high an exaggeration costs nothing, and matters only if the Script uses it."""
     voice = saved_voice(client)
     base = f"/voices/{voice['id']}"
     values = {"exaggeration": 1.5, "cfg": 0.2}
@@ -171,5 +181,43 @@ def test_values_only_this_mac_can_speak_are_refused_before_anything_is_sent(clie
 
 
 def test_an_unknown_engine_is_refused(client, on):
+    """A typo must not run on some default engine."""
     refused = client.post("/voices/design?engine=else", json={"description": LOOKS})
     assert refused.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.example"},
+        {"Origin": "null"},
+        {"Origin": "http://127.0.0.1:9999"},
+        {"Host": "evil.example", "Origin": "http://evil.example"},
+        {"Host": "evil.example"},
+    ],
+)
+def test_another_website_cant_start_a_cloud_job(client, on, headers):
+    """A page elsewhere can post to a local address; it must not send clips or spend money."""
+    voice = saved_voice(client)
+    path = f"/voices/{voice['id']}/presets/angry/regenerate?engine=paid"
+    assert client.post(path, headers=headers).status_code == 403
+    assert on.calls == []
+
+
+def test_the_page_itself_can_start_a_cloud_job(client, on):
+    """The page's own requests carry an Origin that matches the address it was opened at."""
+    voice = saved_voice(client)
+    path = f"/voices/{voice['id']}/presets/angry/regenerate?engine=paid"
+    started = client.post(path, headers={"Origin": "http://127.0.0.1"})
+    assert started.status_code == 202
+
+
+def test_a_script_of_only_sounds_was_not_spoken_in_the_cloud(client, on):
+    """Putting sounds together happens on this Mac, whatever engine is picked."""
+    voice = saved_voice(client)
+    add_sound(client, "boom")
+    body = {"voice_id": voice["id"], "script": "{boom}"}
+    result = succeeded(run_job(client, "/scripts/generate?engine=paid", body))
+    output = client.get(f"/outputs/{result['output_id']}").json()
+    assert (output["engine"], output["models"]) == ("local", [])
+    assert on.calls == []

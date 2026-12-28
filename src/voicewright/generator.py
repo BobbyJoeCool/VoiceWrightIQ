@@ -18,7 +18,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from voicewright.assembler import assemble
-from voicewright.engines import made_by
+from voicewright.engines import models_used
+from voicewright.hailiq import LOCAL
 from voicewright.model_manager import ModelManager
 from voicewright.output_store import OutputCache
 from voicewright.script import SOUND_EFFECT, SPEECH, ScriptCheck, Segment
@@ -161,8 +162,7 @@ def generate_output(prepared: Prepared, models: ModelManager, cache: OutputCache
                             preset.exaggeration,
                             preset.cfg,
                         )
-                        if model := made_by(models, speech).model:
-                            spoken_by[model] = None
+                        spoken_by.update(dict.fromkeys(models_used(speech)))
                         piece = prepared.work / f"segment-{index:04}.wav"
                         piece.write_bytes(wav)
                     else:
@@ -172,7 +172,9 @@ def generate_output(prepared: Prepared, models: ModelManager, cache: OutputCache
             report(total, total, "Putting the Output together")
             assembled = prepared.work / "output.wav"
             duration = assemble(pieces, assembled)
-            output = cache.add(assembled, duration, prepared.record(models.engine, list(spoken_by)))
+            # A Script of only sounds was put together here, whatever engine was picked.
+            engine = models.engine if has_speech else LOCAL
+            output = cache.add(assembled, duration, prepared.record(engine, list(spoken_by)))
             return {
                 "output_id": output.id,
                 "duration": output.duration,

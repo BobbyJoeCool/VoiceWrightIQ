@@ -79,7 +79,8 @@ def run_app(config_path, fakes: FakeEngines | None = None, freesound=None, cloud
             engines,
             freesound=freesound or FakeFreesound(),
             cloud=cloud or FakeCloud(),
-        )
+        ),
+        base_url="http://127.0.0.1",  # the cloud engines answer only a local address
     )
 
 
