@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from voicewright.assembler import assemble
+from voicewright.engines import models_used
+from voicewright.hailiq import LOCAL
 from voicewright.model_manager import ModelManager
 from voicewright.output_store import OutputCache
 from voicewright.script import SOUND_EFFECT, SPEECH, ScriptCheck, Segment
@@ -53,8 +55,16 @@ class Prepared:
         """The Segments that make sound: speech and Sound effects (Vocal effects are skipped)."""
         return [s for s in self.segments if s.kind in (SPEECH, SOUND_EFFECT)]
 
-    def record(self) -> dict:
-        """What made the Output: kept with it, and in a Saved output's sidecar (story 53)."""
+    def record(self, engine: str, spoken_by: list[str]) -> dict:
+        """What made the Output: kept with it, and in a Saved output's sidecar (story 53).
+
+        Args:
+            engine: "local", "free" or "paid".
+            spoken_by: The models that spoke the lines, each once.
+
+        Returns:
+            The record, ready for JSON.
+        """
         used = dict.fromkeys(s.emotion for s in self.segments if s.kind == SPEECH)
         return {
             "script": self.script,
@@ -73,6 +83,8 @@ class Prepared:
             "sounds": self.credits,
             "warnings": self.warnings,
             "segments": len(self.renderable),
+            "engine": engine,
+            "models": spoken_by,
         }
 
 
@@ -133,6 +145,7 @@ def generate_output(prepared: Prepared, models: ModelManager, cache: OutputCache
     def work(report):
         try:
             pieces = []
+            spoken_by = {}  # model → None: a set that keeps the order
             renderable = prepared.renderable
             total = len(renderable)
             has_speech = any(s.kind == SPEECH for s in renderable)
@@ -149,6 +162,7 @@ def generate_output(prepared: Prepared, models: ModelManager, cache: OutputCache
                             preset.exaggeration,
                             preset.cfg,
                         )
+                        spoken_by.update(dict.fromkeys(models_used(speech)))
                         piece = prepared.work / f"segment-{index:04}.wav"
                         piece.write_bytes(wav)
                     else:
@@ -158,7 +172,9 @@ def generate_output(prepared: Prepared, models: ModelManager, cache: OutputCache
             report(total, total, "Putting the Output together")
             assembled = prepared.work / "output.wav"
             duration = assemble(pieces, assembled)
-            output = cache.add(assembled, duration, prepared.record())
+            # A Script of only sounds was put together here, whatever engine was picked.
+            engine = models.engine if has_speech else LOCAL
+            output = cache.add(assembled, duration, prepared.record(engine, list(spoken_by)))
             return {
                 "output_id": output.id,
                 "duration": output.duration,

@@ -12,7 +12,7 @@ Create and save custom voices, then turn a tagged script into a finished audio f
 [angry] I hate you! (scream) {explosion}
 ```
 
-Everything runs locally and uses free, open-source models. The only network use is searching Freesound to add sounds to the local sound library; generation itself works offline.
+Everything runs locally and uses free, open-source models. The only network use is searching Freesound to add sounds to the local sound library; generation itself works offline. Since v1.1.0 the user can also choose to design and speak in the cloud through HailIQ (ADR `docs/adr/0004-cloud-engines-through-hailiq.md`).
 
 ## v1 scope
 
@@ -37,6 +37,7 @@ Everything runs locally and uses free, open-source models. The only network use 
 | Voice design from a text description, neutral clip and every emotion preset | Qwen3-TTS VoiceDesign via `mlx-audio` (`mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16`). VoxCPM2 also ran but sounded weaker and needs about 13GB | Chosen in step 0.2 |
 | Vocal effects in the speaker's voice | None in v1. Chatterbox Turbo (`chatterbox-tts`) runs on the M2 but only its chuckle was convincing (see Open questions and tests). Breeze TTS 2 ruled out: documented for Linux with NVIDIA CUDA only, and its weights are non-commercial | Deferred |
 | Sound effects | Local sound library, filled by searching Freesound in the app (high-quality previews; originals need OAuth2) | Built in phase 3 |
+| Cloud engines (optional) | HailIQ, a self-hosted gateway: its `voice-design` alias designs, and `voice-clone` speaks from a Reference clip | Built in v1.1.0 |
 | Audio conversion and assembly | ffmpeg through `pydub` | Not started |
 | Backend and UI | FastAPI, serving a local web page | Not started |
 
@@ -189,7 +190,7 @@ Generated audio is presented but not kept by default.
 3. A **Save** action copies an output into a separate **saved folder** that cleanup never touches, with a sidecar record of the script text, the Voice, the preset values used, and credits and licenses for every sound effect used.
 4. The output cache is cleared on app startup. The draft area is not.
 
-A Saved output is two files side by side in `saved/`, named by its id: when it was saved, the Voice, and a short random part (`2026-11-07-143022-old-narrator-1a2b3c.wav` and `.json`). The sidecar holds the Script, the Voice (name, id, description), the exaggeration and cfg of each emotion the Script used, the credit of each sound used (name, title, author, license, source URL, attribution), the warnings, and the length. The record is built when generation starts, so the credits are those of the sounds actually used, even if one is replaced before saving.
+A Saved output is two files side by side in `saved/`, named by its id: when it was saved, the Voice, and a short random part (`2026-11-07-143022-old-narrator-1a2b3c.wav` and `.json`). The sidecar holds the Script, the Voice (name, id, description), the exaggeration and cfg of each emotion the Script used, the credit of each sound used (name, title, author, license, source URL, attribution), the warnings, the length, and the engine and models that spoke it. The record is built when generation starts, so the credits are those of the sounds actually used, even if one is replaced before saving.
 
 The cache size is `output_cache_size` in the config file (default 5). The page changes it through `PUT /settings`, which rewrites only that line of the file, keeping comments and the API key. A value outside 5 to 10 in the file stops startup with a message saying how to fix it, as other bad settings do.
 
@@ -197,6 +198,7 @@ The cache size is `output_cache_size` in the config file (default 5). The page c
 
 | Endpoint | Purpose |
 |---|---|
+| `GET /engines` | List the engines: this Mac, plus the cloud ones when a HailIQ key is set, each with why it can't be used. Every route that starts a job takes `?engine=` |
 | `POST /convert` | Convert an uploaded file to standard WAV |
 | `POST /voices/design` | Generate a draft voice and its emotion presets from a description |
 | `GET /voices/drafts` | List draft voices (used for resume-on-startup) |

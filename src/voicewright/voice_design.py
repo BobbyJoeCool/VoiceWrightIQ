@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 from voicewright.default_emotions import DefaultEmotion
 from voicewright.drafts import DraftStore, Emotion
+from voicewright.engines import made_by
 from voicewright.model_manager import ModelManager
 
 NEUTRAL = "neutral"
@@ -37,7 +38,7 @@ def design_clips(drafts, models, draft_id, description, names, report, borrowed_
             wav = engine.design(
                 description, emotion.sample, emotion=None if name == NEUTRAL else name
             )
-            drafts.add_design_take(draft_id, name, wav, description)
+            drafts.add_design_take(draft_id, name, wav, description, made_by(models, engine))
         finishing = f"Reloading the {borrowed_from}" if borrowed_from else "Finishing"
         report(len(names), len(names), finishing)
 
@@ -52,13 +53,20 @@ def design_draft_voice(
     order = [Emotion(e.name, e.sample, e.exaggeration, e.cfg) for e in neutral_first(emotions)]
 
     def work(report):
-        report(0, len(order), "Loading the voice design model")
+        report(0, len(order), models.starting)
         borrowed_from = models.loaded
         with models.voice_design():
             # Created only once the model has loaded: a failed load leaves no empty draft.
             draft = drafts.create(description, order)
             names = [e.name for e in order]
-            design_clips(drafts, models, draft.id, description, names, report, borrowed_from)
+            try:
+                design_clips(drafts, models, draft.id, description, names, report, borrowed_from)
+            except BaseException:
+                # Nothing to resume (e.g. HailIQ refused the first clip): leave no empty draft.
+                left = drafts.get(draft.id)
+                if left is not None and not left.takes:
+                    drafts.discard(draft.id)
+                raise
         return {"draft_id": draft.id}
 
     return work
@@ -105,7 +113,9 @@ def retune_preset(
             wav = speech.speak(
                 draft.emotion(emotion).sample, drafts.clip_path(draft, emotion), exaggeration, cfg
             )
-        draft = drafts.add_preview_take(draft_id, emotion, wav, clip, exaggeration, cfg)
+        draft = drafts.add_preview_take(
+            draft_id, emotion, wav, clip, exaggeration, cfg, made_by(models, speech)
+        )
         return {"draft_id": draft_id, "take": draft.takes[-1].id}
 
     return work

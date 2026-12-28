@@ -6,6 +6,7 @@ the new values (ADR 0002). Each result waits as a pending take until it is accep
 """
 
 from voicewright.drafts import DESIGN, PREVIEW
+from voicewright.engines import made_by
 from voicewright.model_manager import ModelManager
 from voicewright.voice_design import clip_name
 from voicewright.voice_library import VoiceLibrary
@@ -34,7 +35,10 @@ def design_pending_take(
         description = library.get(voice_id).description
         with models.voice_design() as engine:
             wav = engine.design(description, sample, emotion=emotion)
-            take = library.add_pending(voice_id, emotion, DESIGN, wav, exaggeration, cfg, sample)
+            maker = made_by(models, engine)
+            take = library.add_pending(
+                voice_id, emotion, DESIGN, wav, exaggeration, cfg, sample, maker
+            )
             report(1, 1, f"Reloading the {borrowed_from}" if borrowed_from else "Finishing")
         return {"voice_id": voice_id, "take": take.id}
 
@@ -59,7 +63,14 @@ def retune_saved_preset(
                 preset.sample, library.clip_path(voice_id, emotion), exaggeration, cfg
             )
         take = library.add_pending(
-            voice_id, emotion, PREVIEW, wav, exaggeration, cfg, preset.sample
+            voice_id,
+            emotion,
+            PREVIEW,
+            wav,
+            exaggeration,
+            cfg,
+            preset.sample,
+            made_by(models, speech),
         )
         return {"voice_id": voice_id, "take": take.id}
 

@@ -34,6 +34,8 @@ def load() -> "ChatterboxSpeech":
 
 
 class ChatterboxSpeech:
+    model = "chatterbox-mlx"  # recorded with what it speaks
+
     def __init__(self, model):
         self._model = model
 

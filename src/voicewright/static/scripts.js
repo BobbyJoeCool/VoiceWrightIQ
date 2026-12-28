@@ -38,6 +38,12 @@
     const flat = text.replace(/\s+/g, " ").trim();
     return flat.length > length ? `${flat.slice(0, length)}…` : flat;
   };
+  /**
+   * Say that an Output was spoken in the cloud, for the line under its Voice's name.
+   * @param {{engine: string}} output - An Output or a Saved output.
+   * @returns {string} " · Free cloud" or " · Paid cloud"; empty for one spoken on this Mac.
+   */
+  const spokenIn = (output) => ({ free: " · Free cloud", paid: " · Paid cloud" })[output.engine] ?? "";
   const where = (problem) => `Line ${problem.line}, column ${problem.column}`;
 
   function showError(message) {
@@ -304,7 +310,7 @@
         "div",
         { class: "output-meta" },
         el("strong", { text: output.voice_name }),
-        el("span", { class: "muted", text: `${when(output.created)} · ${seconds(output.duration)}` }),
+        el("span", { class: "muted", text: `${when(output.created)} · ${seconds(output.duration)}${spokenIn(output)}` }),
       ),
       el("p", { class: "excerpt", text: excerpt(output.script) }),
       player(output.audio_url),
@@ -335,7 +341,7 @@
         "div",
         { class: "output-meta" },
         el("strong", { text: saved.voice_name }),
-        el("span", { class: "muted", text: `saved ${when(saved.saved)} · ${seconds(saved.duration)}` }),
+        el("span", { class: "muted", text: `saved ${when(saved.saved)} · ${seconds(saved.duration)}${spokenIn(saved)}` }),
       ),
       el("p", { class: "excerpt", text: excerpt(saved.script) }),
       credits,

@@ -6,6 +6,7 @@ import logging
 import threading
 from collections.abc import Callable, Iterator
 
+from voicewright.default_emotions import EXAGGERATION_RANGE
 from voicewright.engines import (
     Engines,
     LargeModel,
@@ -27,7 +28,14 @@ class ModelManager:
     Using a model that isn't loaded closes the one that is, then loads it. When that use ends,
     the model that was loaded before comes back, so the speech model, once loaded, stays
     ready for Scripts while voice design borrows the memory.
+
+    hailiq.CloudModels has the same shape for the cloud engines, so a job takes either.
     """
+
+    engine = "local"
+    # What a design job says first, while the model loads.
+    starting = "Loading the voice design model"
+    max_exaggeration = EXAGGERATION_RANGE[1]
 
     def __init__(self, engines: Engines):
         self._loaders: dict[str, Callable[[], LargeModel]] = {

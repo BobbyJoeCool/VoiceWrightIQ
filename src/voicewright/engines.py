@@ -40,6 +40,48 @@ class LargeModel(Protocol):
         """Release the model's memory. The engine isn't used again after this."""
 
 
+@dataclass(frozen=True)
+class MadeBy:
+    """Which engine and model made a clip. Clips from before v1.1.0 have neither.
+
+    Attributes:
+        engine: "local", "free" or "paid".
+        model: The model's name, if it is known.
+    """
+
+    engine: str | None = None
+    model: str | None = None
+
+
+def models_used(engine) -> list[str]:
+    """List the models behind the clip an engine just returned.
+
+    Args:
+        engine: The speech or voice design engine.
+
+    Returns:
+        Their names, or an empty list when the engine doesn't say. A cloud engine can use more
+        than one, since it speaks a long text in pieces.
+    """
+    if (several := getattr(engine, "models", None)) is not None:
+        return list(several)
+    model = getattr(engine, "model", None)
+    return [model] if model else []
+
+
+def made_by(models, engine) -> MadeBy:
+    """Say what made the clip an engine just returned.
+
+    Args:
+        models: The ModelManager or CloudModels the engine came from.
+        engine: The speech or voice design engine.
+
+    Returns:
+        The engine and, when the engine knows it, the model.
+    """
+    return MadeBy(models.engine, ", ".join(models_used(engine)) or None)
+
+
 class SpeechEngine(LargeModel, Protocol):
     def speak(self, text: str, reference_clip: Path, exaggeration: float, cfg: float) -> bytes:
         """Say `text` in the voice of `reference_clip`, with these Emotion preset values."""

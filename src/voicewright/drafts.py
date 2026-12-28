@@ -24,6 +24,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from voicewright.engines import MadeBy
+
 DRAFT_FILE = "draft.json"
 # Draft ids are made here, as 32 hex digits; anything else can't name a draft folder.
 DRAFT_ID = re.compile(r"[0-9a-f]{32}")
@@ -48,6 +50,9 @@ class Take:
     exaggeration: float | None = None
     cfg: float | None = None
     clip: str | None = None
+    # What made it: "local", "free" or "paid", and the model.
+    engine: str | None = None
+    model: str | None = None
 
     @property
     def file(self) -> str:
@@ -132,7 +137,14 @@ class DraftStore:
             takes=tuple(Take(**take) for take in data["takes"]),
         )
 
-    def add_design_take(self, draft_id: str, emotion: str, wav: bytes, description: str) -> Draft:
+    def add_design_take(
+        self,
+        draft_id: str,
+        emotion: str,
+        wav: bytes,
+        description: str,
+        maker: MadeBy = MadeBy(),  # noqa: B008 - frozen, so sharing one is safe
+    ) -> Draft:
         """Keep a newly designed clip as a take, and make it the preset's Reference clip.
 
         A preset that already exists keeps its values (they may have been tuned); a new one
@@ -146,6 +158,8 @@ class DraftStore:
                 kind=DESIGN,
                 created=now(),
                 description=description,
+                engine=maker.engine,
+                model=maker.model,
             )
             atomic_write(self._folder(draft_id) / take.file, wav)
             current = draft.presets.get(emotion)
@@ -158,7 +172,14 @@ class DraftStore:
             return self._save(draft, {**draft.presets, emotion: preset}, take)
 
     def add_preview_take(
-        self, draft_id: str, emotion: str, wav: bytes, clip: str, exaggeration: float, cfg: float
+        self,
+        draft_id: str,
+        emotion: str,
+        wav: bytes,
+        clip: str,
+        exaggeration: float,
+        cfg: float,
+        maker: MadeBy = MadeBy(),  # noqa: B008 - frozen, so sharing one is safe
     ) -> Draft:
         """Keep a retune's preview as a take, and give the preset the values it was spoken with."""
         with self._lock:
@@ -171,6 +192,8 @@ class DraftStore:
                 exaggeration=exaggeration,
                 cfg=cfg,
                 clip=clip,
+                engine=maker.engine,
+                model=maker.model,
             )
             atomic_write(self._folder(draft_id) / take.file, wav)
             preset = replace(draft.presets[emotion], exaggeration=exaggeration, cfg=cfg)

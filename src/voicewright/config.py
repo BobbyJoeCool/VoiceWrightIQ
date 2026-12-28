@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tomllib
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +14,11 @@ OUTPUT_CACHE_RANGE = (5, 10)
 DEFAULT_FREESOUND_API_KEY = ""
 # The Freesound API key can also come from the environment, which wins over the config file.
 FREESOUND_KEY_ENV = "FREESOUND_API_KEY"
+# Where HailIQ, the gateway behind the cloud engines, usually is. Without a key, nothing is sent.
+DEFAULT_HAILIQ_URL = "http://voyager:8080/v1"
+# HailIQ's address and key can come from the environment too, like the Freesound key.
+HAILIQ_URL_ENV = "HAILIQ_URL"
+HAILIQ_KEY_ENV = "HAILIQ_KEY"
 
 DATA_FOLDER_EXAMPLE = 'e.g. data_folder = "~/Voicewright"'
 
@@ -26,6 +32,8 @@ class Config:
     data_folder: Path
     freesound_api_key: str = ""
     output_cache_size: int = DEFAULT_OUTPUT_CACHE_SIZE
+    hailiq_url: str = DEFAULT_HAILIQ_URL
+    hailiq_key: str = ""
 
 
 def expand_home(text: str) -> Path:
@@ -93,7 +101,38 @@ def load_config(path: Path) -> Config:
             f"{path} needs output_cache_size to be a whole number from {low} to {high}, "
             f"e.g. output_cache_size = {DEFAULT_OUTPUT_CACHE_SIZE}"
         )
-    return Config(data_folder=folder, freesound_api_key=key.strip(), output_cache_size=size)
+    hailiq_url = values.get("hailiq_url", DEFAULT_HAILIQ_URL)
+    if not isinstance(hailiq_url, str) or not is_web_address(hailiq_url.strip()):
+        raise ConfigError(
+            f"{path} needs hailiq_url to be a web address in quotes, "
+            f'e.g. hailiq_url = "{DEFAULT_HAILIQ_URL}"'
+        )
+    hailiq_key = values.get("hailiq_key", "")
+    if not isinstance(hailiq_key, str):
+        raise ConfigError(f'{path} needs hailiq_key in quotes, e.g. hailiq_key = "hq_abc123"')
+    return Config(
+        data_folder=folder,
+        freesound_api_key=key.strip(),
+        output_cache_size=size,
+        hailiq_url=hailiq_url.strip(),
+        hailiq_key=hailiq_key.strip(),
+    )
+
+
+def is_web_address(text: str) -> bool:
+    """Tell whether `text` is an http or https address with a host.
+
+    Args:
+        text: The setting as typed.
+
+    Returns:
+        Whether requests can be sent there.
+    """
+    try:
+        parts = urllib.parse.urlsplit(text)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:  # e.g. an unclosed [ in the host
+        return False
 
 
 _CACHE_SIZE_LINE = re.compile(
@@ -133,6 +172,30 @@ def freesound_api_key(path: Path) -> str:
         return ""
 
 
+def hailiq_settings(path: Path) -> tuple[str, str]:
+    """HailIQ's address and Voicewright's key: from the environment if set, else the config file.
+
+    Read each time they're needed, so a key added to the config file works without a restart.
+
+    Args:
+        path: The config file.
+
+    Returns:
+        The base URL and the key. The key is empty when there is none. The URL is empty when the
+        config file can't be read and the environment has none: a key from the environment must
+        not go to the default address when the user set another.
+    """
+    try:
+        config = load_config(path)
+        url, key = config.hailiq_url, config.hailiq_key
+    except ConfigError:
+        url, key = "", ""
+    return (
+        os.environ.get(HAILIQ_URL_ENV, "").strip() or url,
+        os.environ.get(HAILIQ_KEY_ENV, "").strip() or key,
+    )
+
+
 def write_default_config(path: Path) -> None:
     """Write the default settings to this file; its folder must already exist."""
     # json.dumps gives a quoted, escaped string that is also a valid TOML basic string.
@@ -143,9 +206,12 @@ def write_default_config(path: Path) -> None:
         os.fchmod(fd, 0o600)
         file.write(
             "# Voicewright settings. Keep this file out of git: "
-            "it can hold your Freesound API key.\n"
+            "it can hold your Freesound and HailIQ keys.\n"
             f"data_folder = {json.dumps(str(default_data_folder()))}\n"
             "# How many recent Outputs to keep before the oldest is removed (5 to 10).\n"
             f"output_cache_size = {DEFAULT_OUTPUT_CACHE_SIZE}\n"
             f"freesound_api_key = {json.dumps(DEFAULT_FREESOUND_API_KEY)}\n"
+            "# The cloud engines, through HailIQ. Without a key everything runs on this Mac.\n"
+            f"hailiq_url = {json.dumps(DEFAULT_HAILIQ_URL)}\n"
+            'hailiq_key = ""\n'
         )

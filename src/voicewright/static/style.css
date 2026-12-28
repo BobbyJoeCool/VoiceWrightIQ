@@ -369,6 +369,50 @@ code {
   font-size: 0.88rem;
 }
 
+/* The engine picker. Coral once a cloud engine is on, so it isn't missed. */
+.engine {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: end;
+  gap: 0.15rem 0.6rem;
+  margin-left: auto;
+  max-width: 24rem;
+}
+
+.engine[hidden],
+.engine.elsewhere {
+  display: none;
+}
+
+.engine label {
+  justify-self: end;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.engine select {
+  width: auto;
+}
+
+.engine.cloud select {
+  border-color: var(--coral);
+}
+
+.engine-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+/* Beside the picker, the job pill needs no push of its own. */
+.engine:not([hidden]):not(.elsewhere) + #job {
+  margin-left: 0;
+}
+
 .icon-button {
   display: inline-grid;
   place-items: center;
@@ -1474,6 +1518,15 @@ dialog.confirm p {
   #job {
     max-width: 100%;
     margin-left: 0;
+  }
+
+  .engine {
+    justify-content: start;
+    margin-left: 0;
+  }
+
+  .engine-note {
+    text-align: left;
   }
 }
 
