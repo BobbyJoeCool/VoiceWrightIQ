@@ -42,6 +42,8 @@ dev = [
 ]
 
 [project.scripts]
+voicewrightiq = "voicewright.cli:main"
+# The command's name before the app was renamed (#55). Kept so old shortcuts still work.
 voicewright = "voicewright.cli:main"
 
 [tool.setuptools.packages.find]

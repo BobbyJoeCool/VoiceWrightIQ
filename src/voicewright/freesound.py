@@ -225,7 +225,7 @@ class FreesoundClient:
             ) from None
 
     def _odd_reply(self) -> FreesoundUnavailable:
-        return FreesoundUnavailable(UNREACHABLE, "Freesound sent a reply Voicewright can't read")
+        return FreesoundUnavailable(UNREACHABLE, "Freesound sent a reply VoiceWrightIQ can't read")
 
 
 class _NotFound(Exception):

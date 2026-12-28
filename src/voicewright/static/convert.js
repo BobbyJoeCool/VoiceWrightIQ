@@ -53,7 +53,7 @@
     } catch (problem) {
       status.textContent = "";
       error.textContent =
-        problem.message === "Failed to fetch" ? "Can't reach Voicewright; is it still running?" : problem.message;
+        problem.message === "Failed to fetch" ? "Can't reach VoiceWrightIQ; is it still running?" : problem.message;
       error.hidden = false;
     } finally {
       button.disabled = false;

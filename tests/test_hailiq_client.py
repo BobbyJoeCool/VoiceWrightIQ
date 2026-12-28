@@ -158,7 +158,7 @@ def test_clone_sends_the_clip_as_a_form(client, hailiq):
 @pytest.mark.parametrize(
     ("status", "message", "said"),
     [
-        (401, "bad key", "refused Voicewright's key; check config.toml as hailiq_key"),
+        (401, "bad key", "refused VoiceWrightIQ's key; check config.toml as hailiq_key"),
         (402, "Monthly cap reached.", "HailIQ said: Monthly cap reached"),
         (503, "", "HTTP 503"),
     ],

@@ -14,7 +14,7 @@ window.Voicewright = (() => {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
-      throw new Error("Can't reach Voicewright; is it still running?");
+      throw new Error("Can't reach VoiceWrightIQ; is it still running?");
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);

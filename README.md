@@ -1,4 +1,4 @@
-# Voicewright
+# VoiceWrightIQ
 
 Design a voice from a description, then have it read your Scripts, with emotions and sound effects, into one finished WAV. It runs locally on a Mac by default, using free and open-source AI models, and generation works offline. If you choose to, it can also design and speak in the cloud.
 
@@ -39,7 +39,7 @@ Needs macOS with Python 3.11 or 3.12 (3.13 and newer won't work with the speech 
 
 1. `brew install python@3.11 ffmpeg`
 2. `python3.11 -m venv .venv && .venv/bin/pip install -e '.[dev,speech,voice-design]'`
-3. `.venv/bin/voicewright`
+3. `.venv/bin/voicewrightiq`
 
 The last step starts the app at <http://127.0.0.1:8765/> and opens it in its own window, then loads the speech model (Chatterbox) in the background. The first run downloads its weights from Hugging Face, about 4 GB; after that it loads in about 15 seconds and uses about 5 GB. `GET /jobs/current` shows the load while it runs, and a failed load is printed in the terminal. Without the `speech` or `voice-design` extra the app still runs, but anything that needs that model says how to install it. To start without loading any model, for working on the page, set `VOICEWRIGHT_NO_MODELS=1`. Running it again while it's up just opens the page, unless `--config` names a config file other than the default one. Use `--port` to pick another port.
 
@@ -91,7 +91,7 @@ Through the API: `POST /scripts/check` and `POST /scripts/generate` take `{"voic
 
 Designing and speaking can also run in the cloud through HailIQ, a self-hosted AI gateway. This is optional: without a key, nothing changes and nothing is sent.
 
-1. On a HailIQ with the `voice-design` and `voice-clone` aliases, make a key for Voicewright. Allow paid models on it to use Paid cloud, and give it a monthly budget.
+1. On a HailIQ with the `voice-design` and `voice-clone` aliases, make a key for VoiceWrightIQ. Allow paid models on it to use Paid cloud, and give it a monthly budget.
 2. In the config file, set `hailiq_key` to that key and `hailiq_url` to HailIQ's address, ending in `/v1`. `HAILIQ_KEY` and `HAILIQ_URL` in the environment win over the file. No restart is needed.
 
 A **Run on** picker then appears in the Voices and Scripts areas:

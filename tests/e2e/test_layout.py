@@ -52,6 +52,6 @@ def test_the_page_can_be_installed_as_an_app(vw: Page, live_app):
 
     assert manifest.ok
     data = manifest.json()
-    assert data["name"].startswith("Voicewright")
+    assert data["name"].startswith("VoiceWrightIQ")
     for icon in data["icons"]:
         assert vw.request.get(live_app.url + icon["src"]).ok, icon["src"]

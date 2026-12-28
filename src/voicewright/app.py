@@ -81,7 +81,7 @@ HOME_PAGE = STATIC_FOLDER / "index.html"
 
 
 def page_title() -> bytes:
-    """The home page's <title> element, as served: how a running Voicewright is recognized."""
+    """The home page's <title> element, as served: how a running VoiceWrightIQ is recognized."""
     title = re.search(rb"<title>.*?</title>", HOME_PAGE.read_bytes(), re.DOTALL)
     if not title:
         raise RuntimeError(f"{HOME_PAGE} needs a <title>")
@@ -563,7 +563,7 @@ def create_app(
             f"can't create the data folder {folder} set in {config_path}: {error.strerror}"
         ) from None
 
-    app = FastAPI(title="Voicewright")
+    app = FastAPI(title="VoiceWrightIQ")
     jobs = JobRunner()
     engines = engines or default_engines()
     models = ModelManager(engines)
@@ -612,7 +612,7 @@ def create_app(
         return job
 
     def from_this_mac(request: Request) -> bool:
-        """Tell whether a request came from Voicewright's own page or a program on this Mac.
+        """Tell whether a request came from VoiceWrightIQ's own page or a program on this Mac.
 
         Any website open in a browser can send a POST to a local address. Its browser then names
         the site in Origin, or, if the site's name was pointed at this Mac, in Host.
@@ -649,7 +649,7 @@ def create_app(
         if engine == LOCAL:
             return models
         if not from_this_mac(request):
-            raise HTTPException(403, "only Voicewright's own page can use the cloud engines")
+            raise HTTPException(403, "only VoiceWrightIQ's own page can use the cloud engines")
         if not cloud.is_set_up():
             raise HTTPException(
                 503, f"the cloud engines need a HailIQ key; put one in {config_path} as hailiq_key"
@@ -960,7 +960,7 @@ def create_app(
             convert(source, converted)
         except UnsupportedAudio:
             raise HTTPException(
-                502, f"Freesound's file for {found.title!r} has no audio Voicewright can read"
+                502, f"Freesound's file for {found.title!r} has no audio VoiceWrightIQ can read"
             ) from None
         except FfmpegMissing:
             raise HTTPException(
@@ -1189,7 +1189,7 @@ def create_app(
             sent = True
         except UnsupportedAudio:
             raise HTTPException(
-                415, f"{name} has no audio Voicewright can read; use {SUPPORTED}"
+                415, f"{name} has no audio VoiceWrightIQ can read; use {SUPPORTED}"
             ) from None
         except FfmpegMissing:
             raise HTTPException(

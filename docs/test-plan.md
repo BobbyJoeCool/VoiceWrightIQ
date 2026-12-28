@@ -1,4 +1,4 @@
-# Test Plan — Voicewright
+# Test Plan — VoiceWrightIQ
 
 **Issue:** #46 · **Status:** done · **Written:** 2026-11-18
 

@@ -54,7 +54,7 @@ def test_a_file_with_no_audio_gets_a_plain_error(vw: Page):
     vw.get_by_role("button", name="Convert").click()
 
     expect(vw.locator("#convert-error")).to_contain_text(
-        "not-audio.txt has no audio Voicewright can read"
+        "not-audio.txt has no audio VoiceWrightIQ can read"
     )
     expect(vw.locator("#convert-result")).to_be_hidden()
     expect(vw.get_by_role("button", name="Convert")).to_be_enabled()

@@ -1,4 +1,4 @@
-"""The `voicewright` command: start the local server and open the page in its own window."""
+"""The `voicewrightiq` command: start the local server and open the page in its own window."""
 
 import argparse
 import enum
@@ -37,6 +37,9 @@ APP_WINDOW_COMMANDS = (
     "chromium-browser",
 )
 
+# The page's title when the app was called Voicewright (#55).
+OLD_TITLE = b"<title>Voicewright</title>"
+
 
 class PortHolder(enum.Enum):
     """What already answers on the port the app wants."""
@@ -48,7 +51,7 @@ class PortHolder(enum.Enum):
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="voicewright", description="Start Voicewright and open it in its own window."
+        prog="voicewrightiq", description="Start VoiceWrightIQ and open it in its own window."
     )
     parser.add_argument(
         "--config",
@@ -71,7 +74,7 @@ def main() -> None:
     try:
         config_path = config_file(args.config)
     except RuntimeError:
-        sys.exit(f"voicewright: can't find the home folder for --config {args.config}")
+        sys.exit(f"voicewrightiq: can't find the home folder for --config {args.config}")
 
     try:
         holder = whats_on(url)
@@ -81,22 +84,23 @@ def main() -> None:
     if holder is PortHolder.VOICEWRIGHT and not is_default_config(config_path):
         # The running app may use another config; opening it would quietly ignore this one.
         sys.exit(
-            f"voicewright: Voicewright is already running at {url}, maybe with another config; "
+            f"voicewrightiq: VoiceWrightIQ is already running at {url}, maybe with another config; "
             "stop it first, or pick another port with --port"
         )
     if holder is PortHolder.VOICEWRIGHT:
-        print(f"Voicewright is already running at {url}", flush=True)
+        print(f"VoiceWrightIQ is already running at {url}", flush=True)
         open_page(url, tab=args.tab)
         return
     if holder is PortHolder.OTHER_PROGRAM:
         sys.exit(
-            f"voicewright: port {args.port} is in use by another program; pick another with --port"
+            f"voicewrightiq: port {args.port} is in use by another program; "
+            "pick another with --port"
         )
 
     try:
         app = create_app(config_path)
     except (ConfigError, DefaultEmotionsError) as error:
-        sys.exit(f"voicewright: {error}")
+        sys.exit(f"voicewrightiq: {error}")
     if not models_turned_off():
         app.state.jobs.start("startup", load_speech_model(app.state.models))
     server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=args.port))
@@ -133,7 +137,7 @@ def config_file(text: str | None) -> Path:
 
 
 def is_default_config(path: Path) -> bool:
-    """Whether this is the config a plain `voicewright` uses, however the path is written."""
+    """Whether this is the config a plain `voicewrightiq` uses, however the path is written."""
     try:
         return path.resolve() == default_config_path().resolve()
     except (RuntimeError, OSError):
@@ -157,7 +161,7 @@ def whats_on(url: str) -> PortHolder:
     """What answers at this local address, decided within PROBE_SECONDS.
 
     The check runs on a daemon thread, so one still stuck past the deadline ends with the
-    process. A program that keeps the check waiting that long is not Voicewright.
+    process. A program that keeps the check waiting that long is not VoiceWrightIQ.
     """
     answers: list[PortHolder] = []
     check = threading.Thread(target=lambda: answers.append(ask(url)), daemon=True)
@@ -190,7 +194,7 @@ def ask(url: str) -> PortHolder:
 
 
 def has_voicewright_title(response) -> bool:
-    """Whether the page's opening bytes carry Voicewright's title.
+    """Whether the page's opening bytes carry VoiceWrightIQ's title, or the one it had before.
 
     Reads for at most about two seconds: some servers stream forever, and the title is near the
     top of the page anyway.
@@ -202,14 +206,15 @@ def has_voicewright_title(response) -> bool:
         if not chunk:
             break
         start += chunk
-    return page_title() in start
+    # A copy started before the rename still serves the old title until it is restarted.
+    return page_title() in start or OLD_TITLE in start
 
 
 def open_when_started(server: uvicorn.Server, url: str, tab: bool = False) -> None:
     # A daemon thread: if the server never starts, it ends with the process.
     while not server.started:
         time.sleep(0.1)
-    print(f"Voicewright is running at {url}", flush=True)
+    print(f"VoiceWrightIQ is running at {url}", flush=True)
     open_page(url, tab=tab)
 
 

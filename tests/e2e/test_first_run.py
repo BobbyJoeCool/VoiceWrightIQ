@@ -7,7 +7,7 @@ from e2e.helpers import area
 
 
 def test_a_fresh_data_folder_shows_every_area_empty(vw: Page):
-    expect(vw).to_have_title("Voicewright")
+    expect(vw).to_have_title("VoiceWrightIQ")
     expect(vw.locator("#no-voices")).to_have_text("No saved Voices yet. Design one above.")
     area(vw, "sounds")
     expect(vw.locator("#no-sounds")).to_have_text("No sounds yet. Find one on Freesound below.")
