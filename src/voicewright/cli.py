@@ -37,6 +37,9 @@ APP_WINDOW_COMMANDS = (
     "chromium-browser",
 )
 
+# The page's title when the app was called Voicewright (#55).
+OLD_TITLE = b"<title>Voicewright</title>"
+
 
 class PortHolder(enum.Enum):
     """What already answers on the port the app wants."""
@@ -191,7 +194,7 @@ def ask(url: str) -> PortHolder:
 
 
 def has_voicewright_title(response) -> bool:
-    """Whether the page's opening bytes carry VoiceWrightIQ's title.
+    """Whether the page's opening bytes carry VoiceWrightIQ's title, or the one it had before.
 
     Reads for at most about two seconds: some servers stream forever, and the title is near the
     top of the page anyway.
@@ -203,7 +206,8 @@ def has_voicewright_title(response) -> bool:
         if not chunk:
             break
         start += chunk
-    return page_title() in start
+    # A copy started before the rename still serves the old title until it is restarted.
+    return page_title() in start or OLD_TITLE in start
 
 
 def open_when_started(server: uvicorn.Server, url: str, tab: bool = False) -> None:

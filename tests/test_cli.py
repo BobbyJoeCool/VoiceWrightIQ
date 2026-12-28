@@ -390,6 +390,10 @@ class PageInChunks:
     "body, is_voicewright",
     [
         pytest.param(b"<title>VoiceWrightIQ</title>" + b"x" * 100, True, id="title-at-the-top"),
+        pytest.param(b"<title>Voicewright</title>", True, id="title-before-the-rename"),
+        pytest.param(
+            b"<title>Voicewright Fan Club</title>", False, id="only-starts-like-the-old-title"
+        ),
         pytest.param(b"x" * 71_680 + b"<title>VoiceWrightIQ</title>", False, id="title-past-64k"),
     ],
 )
