@@ -1,6 +1,6 @@
 # Voicewright
 
-Local text-to-speech studio: users build reusable voices, then turn tagged scripts into finished audio.
+Text-to-speech studio that runs on the user's Mac, or in the cloud when they choose it: users build reusable voices, then turn tagged scripts into finished audio.
 
 ## Language
 
@@ -81,12 +81,21 @@ _Avoid_: Normalized audio, clean WAV
 
 ### Running
 
+**Engine**:
+Where a Job's voice models run: this Mac (the default), the Free cloud, or the Paid cloud. The user picks it, and a Job never switches to another one.
+_Avoid_: Provider, backend, mode
+
+**HailIQ**:
+The self-hosted AI gateway both cloud Engines go through. It holds the provider keys and picks the model.
+_Avoid_: The API, the cloud service
+
 **Job**:
 One long operation (designing a Voice, generating presets, generating a Script) running in the background. Only one runs at a time; the page follows its progress and reads its result or error.
 _Avoid_: Task, run, request
 
 ## Relationships
 
+- A **Job** that designs or speaks runs on one **Engine**; each **Take** and **Output** records which
 - A **Voice** has one neutral **Reference clip** and many **Emotion presets**
 - A **Draft voice** becomes a **Voice** when accepted
 - A **Script** produces one **Output**; saving it makes a **Saved output**

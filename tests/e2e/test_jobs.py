@@ -88,9 +88,10 @@ def test_a_design_that_stops_part_way_keeps_what_it_made_and_can_finish(vw: Page
     review = vw.locator("#review")
     expect(review.get_by_role("button", name="Accept")).to_be_disabled()
     expect(review).to_contain_text("Design every preset before accepting.")
-    for _ in range(2):  # sad, then excited
-        review.get_by_role("button", name="Design it").first.click()
-        expect(vw.locator("#job")).to_be_hidden()
+    missing = review.get_by_role("button", name="Design it")
+    for left in (1, 0):  # sad, then excited
+        missing.first.click()
+        # Wait for the redraw: until then, `first` is still the preset just designed.
+        expect(missing).to_have_count(left)
 
-    expect(review.get_by_role("button", name="Design it")).to_have_count(0)
     expect(review.get_by_role("button", name="Accept")).to_be_enabled()

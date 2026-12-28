@@ -22,10 +22,11 @@ import re
 import shutil
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from voicewright.drafts import DESIGN, Draft, DraftStore, atomic_write, now
+from voicewright.engines import MadeBy
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +59,9 @@ class SavedPreset:
     exaggeration: float
     cfg: float
     sample: str
+    # What designed the clip: "local", "free" or "paid", and the model.
+    engine: str | None = None
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,8 @@ class PendingTake:
     exaggeration: float
     cfg: float
     sample: str
+    engine: str | None = None
+    model: str | None = None
 
     @property
     def file(self) -> str:
@@ -133,7 +139,12 @@ class VoiceLibrary:
                     clip = f"{emotion.name}.wav"
                     shutil.copyfile(self.drafts.clip_path(draft, emotion.name), building / clip)
                     presets[emotion.name] = SavedPreset(
-                        clip, preset.exaggeration, preset.cfg, emotion.sample
+                        clip,
+                        preset.exaggeration,
+                        preset.cfg,
+                        emotion.sample,
+                        draft.take(preset.take).engine,
+                        draft.take(preset.take).model,
                     )
                 voice = Voice(voice.id, voice.name, voice.description, voice.created, presets)
                 write_voice(building, voice)
@@ -198,6 +209,7 @@ class VoiceLibrary:
         exaggeration: float,
         cfg: float,
         sample: str,
+        maker: MadeBy = MadeBy(),  # noqa: B008 - frozen, so sharing one is safe
     ) -> PendingTake:
         with self._lock:
             self._must_get(voice_id)
@@ -209,6 +221,8 @@ class VoiceLibrary:
                 exaggeration=exaggeration,
                 cfg=cfg,
                 sample=sample,
+                engine=maker.engine,
+                model=maker.model,
             )
             folder = self._pending_folder(voice_id)
             folder.mkdir(parents=True, exist_ok=True)
@@ -239,11 +253,14 @@ class VoiceLibrary:
                 # A new file name for the new clip, so nothing still playing the old one breaks.
                 clip = f"{take.id}.wav"
                 shutil.copyfile(self._pending_folder(voice_id) / take.file, folder / clip)
-                preset = SavedPreset(clip, take.exaggeration, take.cfg, take.sample)
+                preset = SavedPreset(
+                    clip, take.exaggeration, take.cfg, take.sample, take.engine, take.model
+                )
             else:
                 if current is None:
                     raise VoiceProblem(f"the Voice no longer has a {take.emotion} preset")
-                preset = SavedPreset(current.clip, take.exaggeration, take.cfg, current.sample)
+                # The clip stays, and so does what made it: the preview was only to listen to.
+                preset = replace(current, exaggeration=take.exaggeration, cfg=take.cfg)
             updated = Voice(
                 voice.id,
                 voice.name,

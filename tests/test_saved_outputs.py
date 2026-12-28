@@ -51,6 +51,8 @@ def test_the_sidecar_records_the_script_voice_values_and_credits(client, voice, 
         "sounds": [{"name": "boom", **boom["credit"]}, {"name": "rain", **rain["credit"]}],
         "warnings": ["(laugh) is skipped: Vocal effects can't be rendered yet."],
         "segments": 6,
+        "engine": "local",
+        "models": [],  # the fake engines have no model name
     }
     for credit in sidecar["sounds"]:
         assert {"name", "source", "author", "license"} <= credit.keys()

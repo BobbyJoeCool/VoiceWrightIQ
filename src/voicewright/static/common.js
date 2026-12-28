@@ -113,16 +113,95 @@ window.Voicewright = (() => {
     }
   }
 
-  // Start a job with POST `path`, follow it to the end, and return its result.
+  /**
+   * Start a job on the chosen engine, follow it to the end, and return its result.
+   * @param {string} path - The route that starts it. Every job route takes `engine`.
+   * @param {object} [body] - What to send as JSON.
+   * @returns {Promise<object>} The job's result.
+   * @throws {Error} The request was refused, or the job failed.
+   */
   async function runJob(path, body) {
     setBusy(true); // at once, so a second click can't start a second job
     try {
-      const { job_id } = await api("POST", path, body);
+      const engine = chosenEngine();
+      const { job_id } = await api("POST", engine === LOCAL ? path : `${path}?engine=${engine}`, body);
       return await follow(job_id);
     } finally {
       hideJob();
     }
   }
+
+  // --- The engine: this Mac, or the cloud through HailIQ ---------------------------------------
+
+  const LOCAL = "local";
+  const SAVED_ENGINE = "voicewright.engine";
+  const LOCAL_NOTE = $("local-note").textContent;
+  // What GET /engines offered last. Only this Mac until it answers, so nothing leaves early.
+  let engines = [];
+
+  /**
+   * The engine the next job runs on.
+   * @returns {string} "local", "free" or "paid".
+   */
+  const chosenEngine = () => $("engine-choice").value || LOCAL;
+
+  /** Show what the chosen engine means for the user's text and clips. Changes only the page. */
+  function showEngineNote() {
+    const engine = engines.find((e) => e.id === chosenEngine());
+    const problems = engines.filter((e) => e.problem).map((e) => `${e.label}: ${e.problem}.`);
+    // Two engines can have one cause (HailIQ is down); the tooltip has each in full.
+    $("engine-note").textContent = engine ? engine.note : "";
+    $("engine-note").title = problems.join(" ");
+    const local = chosenEngine() === LOCAL;
+    $("engine").classList.toggle("cloud", !local);
+    $("local-note").textContent = local ? LOCAL_NOTE : `${engine.label} is on: designing and speaking use HailIQ.`;
+  }
+
+  /**
+   * Ask which engines there are and fill the picker, keeping the user's choice. An engine that
+   * can't be used is listed but can't be picked; if it was the choice, the picker shows this Mac.
+   * Without a HailIQ key there is nothing to pick, and the picker stays hidden.
+   * @returns {Promise<void>}
+   */
+  async function refreshEngines() {
+    engines = await api("GET", "/engines");
+    let wanted = chosenEngine();
+    if (wanted === LOCAL) {
+      try {
+        wanted = localStorage.getItem(SAVED_ENGINE) ?? LOCAL;
+      } catch {
+        // Private windows may refuse storage; this Mac is the default anyway.
+      }
+    }
+    const usable = engines.some((e) => e.id === wanted && !e.problem);
+    $("engine-choice").replaceChildren(
+      ...engines.map((e) =>
+        el("option", {
+          value: e.id,
+          text: e.problem ? `${e.label} (not available)` : e.label,
+          title: e.problem ?? undefined,
+          disabled: Boolean(e.problem),
+        }),
+      ),
+    );
+    $("engine-choice").value = usable ? wanted : LOCAL;
+    $("engine").hidden = engines.length < 2;
+    showEngineNote();
+  }
+
+  $("engine-choice").addEventListener("change", () => {
+    try {
+      localStorage.setItem(SAVED_ENGINE, chosenEngine());
+    } catch {
+      // Private windows may refuse storage; the choice still holds for this visit.
+    }
+    showEngineNote();
+  });
+  // Coming back to the page is when HailIQ, or its key, is likely to have changed.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshEngines().catch(() => {});
+  });
+  refreshEngines().catch(() => {}); // the picker stays hidden, and jobs run on this Mac
 
   const isBusy = () => !$("job").hidden;
 
@@ -152,6 +231,9 @@ window.Voicewright = (() => {
 
   const AREAS = ["voices", "sounds", "scripts", "convert"];
 
+  // The areas whose jobs run on an engine. The others never use one, so they don't show the picker.
+  const ENGINE_AREAS = ["voices", "scripts"];
+
   function showArea(name) {
     const area = AREAS.includes(name) ? name : AREAS[0];
     for (const section of document.querySelectorAll("section.area")) {
@@ -164,6 +246,7 @@ window.Voicewright = (() => {
     const section = $(`area-${area}`);
     $("area-title").textContent = area.charAt(0).toUpperCase() + area.slice(1);
     $("area-blurb").textContent = section.dataset.blurb;
+    $("engine").classList.toggle("elsewhere", !ENGINE_AREAS.includes(area));
     if (location.hash !== `#${area}`) history.replaceState(null, "", `#${area}`);
   }
 

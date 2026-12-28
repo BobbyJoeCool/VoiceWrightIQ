@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from voicewright.engines import ModelLoadError, OutOfMemory
+from voicewright.hailiq import CloudUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ class JobRunner:
 
 def failure_message(job: Job, error: BaseException) -> str:
     """What to tell the user about a failed job, in one plain sentence."""
-    if isinstance(error, ModelLoadError):
+    if isinstance(error, ModelLoadError | CloudUnavailable):
         return f"The {job.kind} job stopped: {error}."
     if isinstance(error, OutOfMemory | MemoryError):
         return f"The {job.kind} job ran out of memory. Close other apps, then try again."

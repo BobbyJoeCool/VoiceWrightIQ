@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from voicewright.engines import Engines, ModelLoadError, NoVocalEffects
+from voicewright.hailiq import CloudAudio, Route
 
 RATE = 24_000
 
@@ -185,3 +186,81 @@ class FakeFreesound:
     def _check(self) -> None:
         if self.unavailable is not None:
             raise self.unavailable
+
+
+@dataclass
+class FakeCloud:
+    """A stand-in for HailIQ: tones like the fake engines', but higher, so a test can tell a
+    cloud clip from one made on this Mac. Not set up unless a test turns it on."""
+
+    set_up: bool = False
+    unusable: dict[str, str] = field(default_factory=dict)  # engine → why
+    fail: BaseException | None = None  # raised by every design and clone
+    calls: list[Call] = field(default_factory=list)
+
+    def is_set_up(self) -> bool:
+        """Tell whether the test gave it a key.
+
+        Returns:
+            Whether it did.
+        """
+        return self.set_up
+
+    def missing(self) -> dict[str, str]:
+        """List the engines the test made unusable.
+
+        Returns:
+            Why, by engine.
+        """
+        return self.unusable
+
+    def design(self, route: Route, description: str, text: str) -> CloudAudio:
+        """Return a tone as a designed clip.
+
+        Args:
+            route: Where the request may go.
+            description: What the voice sounds like.
+            text: What the clip says.
+
+        Returns:
+            The clip.
+        """
+        return self._answer("design", route=route, description=description, text=text)
+
+    def clone(
+        self, route: Route, text: str, reference: bytes, exaggeration: float, cfg: float
+    ) -> CloudAudio:
+        """Return a tone as speech.
+
+        Args:
+            route: Where the request may go.
+            text: What to say.
+            reference: The Reference clip.
+            exaggeration: The preset's exaggeration.
+            cfg: The preset's cfg.
+
+        Returns:
+            The speech.
+        """
+        return self._answer(
+            "clone", route=route, text=text, reference=reference, exaggeration=exaggeration, cfg=cfg
+        )
+
+    def _answer(self, kind: str, **inputs) -> CloudAudio:
+        """Record a call and make its tone.
+
+        Args:
+            kind: "design" or "clone".
+            **inputs: What was asked.
+
+        Returns:
+            The tone.
+
+        Raises:
+            BaseException: The failure the test set.
+        """
+        if self.fail is not None:
+            raise self.fail
+        wav = tone_wav(2000 + 40 * len(self.calls))
+        self.calls.append(Call(kind, inputs, wav))
+        return CloudAudio(wav, f"cloud/{kind}-model")

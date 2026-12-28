@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from fakes import FIXTURES, FakeEngines, FakeFreesound
+from fakes import FIXTURES, FakeCloud, FakeEngines, FakeFreesound
 from playwright.sync_api import Page, Route, expect
 
 from voicewright.app import create_app
@@ -46,6 +46,7 @@ class LiveApp:
     freesound: FakeFreesound
     data_folder: Path
     config_path: Path
+    cloud: FakeCloud
 
 
 def free_port() -> int:
@@ -55,9 +56,9 @@ def free_port() -> int:
 
 
 @pytest.fixture
-def live_app(write_config, data_folder, config_path, fakes, freesound):
+def live_app(write_config, data_folder, config_path, fakes, freesound, cloud):
     """The app served over HTTP, on fakes and a fresh data folder. Stopped after the test."""
-    app = create_app(write_config(), fakes.engines(), freesound=freesound)
+    app = create_app(write_config(), fakes.engines(), freesound=freesound, cloud=cloud)
     port = free_port()
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
@@ -70,7 +71,7 @@ def live_app(write_config, data_folder, config_path, fakes, freesound):
             pytest.fail("the app didn't start")
         time.sleep(0.02)
     try:
-        yield LiveApp(f"http://127.0.0.1:{port}", fakes, freesound, data_folder, config_path)
+        yield LiveApp(f"http://127.0.0.1:{port}", fakes, freesound, data_folder, config_path, cloud)
     finally:
         # Let a held job finish, so the server can stop.
         fakes.before_call = None

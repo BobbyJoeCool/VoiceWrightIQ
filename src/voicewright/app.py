@@ -4,9 +4,9 @@ import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -15,9 +15,11 @@ from starlette.background import BackgroundTask
 from voicewright.audio_converter import SUPPORTED, FfmpegMissing, UnsupportedAudio, convert
 from voicewright.config import (
     FREESOUND_KEY_ENV,
+    HAILIQ_KEY_ENV,
     OUTPUT_CACHE_RANGE,
     ConfigError,
     freesound_api_key,
+    hailiq_settings,
     load_config,
     save_output_cache_size,
 )
@@ -39,10 +41,11 @@ from voicewright.freesound import (
     FreesoundUnavailable,
 )
 from voicewright.generator import ScriptChanged, generate_output, prepare
+from voicewright.hailiq import FREE, LOCAL, PAID, Cloud, CloudModels, HailIQClient
 from voicewright.jobs import Job, JobAlreadyRunning, JobRunner, JobState
 from voicewright.model_manager import ModelManager
 from voicewright.output_store import Output, OutputCache, SavedOutput, SavedOutputs, slug
-from voicewright.script import Problem, ScriptCheck, Segment
+from voicewright.script import SPEECH, Problem, ScriptCheck, Segment
 from voicewright.script import check as check_script
 from voicewright.sound_library import (
     Credit,
@@ -106,6 +109,31 @@ class DesignRequest(BaseModel):
         return description
 
 
+# What each engine is called on the page, and what using it means for what the user typed.
+ENGINES = {
+    LOCAL: ("On this Mac", "Private: nothing leaves this Mac."),
+    FREE: (
+        "Free cloud",
+        "Sends your text and voice clips to a free provider, which may keep or train on them.",
+    ),
+    PAID: (
+        "Paid cloud",
+        "Sends your text and voice clips to a provider that doesn't train on them. "
+        "Uses paid credits.",
+    ),
+}
+
+
+class EngineOut(BaseModel):
+    """One engine the page can offer."""
+
+    id: str
+    label: str
+    note: str
+    # Why it can't be used now, or null when it can.
+    problem: str | None = None
+
+
 class JobStarted(BaseModel):
     job_id: str
 
@@ -128,6 +156,8 @@ class TakeOut(BaseModel):
     exaggeration: float | None = None
     cfg: float | None = None
     clip: str | None = None
+    engine: str | None = None
+    model: str | None = None
 
 
 class DraftOut(BaseModel):
@@ -185,6 +215,8 @@ class SavedPresetOut(BaseModel):
     cfg: float
     sample: str
     clip_url: str
+    engine: str | None = None
+    model: str | None = None
 
 
 class PendingTakeOut(BaseModel):
@@ -196,6 +228,8 @@ class PendingTakeOut(BaseModel):
     cfg: float
     sample: str
     url: str
+    engine: str | None = None
+    model: str | None = None
 
 
 class VoiceOut(BaseModel):
@@ -224,6 +258,8 @@ class VoiceOut(BaseModel):
                     cfg=p.cfg,
                     sample=p.sample,
                     clip_url=f"/voices/{voice.id}/clips/{name}",
+                    engine=p.engine,
+                    model=p.model,
                 )
                 for name, p in voice.presets.items()
             },
@@ -392,6 +428,8 @@ class OutputOut(BaseModel):
     audio_url: str
     # A file name for downloading it, e.g. old-narrator-2026-11-07-143022.wav
     download_name: str
+    engine: str
+    models: list[str]
     # The Saved output it was saved as, if it has been.
     saved_id: str | None = None
 
@@ -409,6 +447,8 @@ class OutputOut(BaseModel):
             warnings=record["warnings"],
             audio_url=f"/outputs/{output.id}/audio",
             download_name=download_name(record["voice"]["name"], output.created),
+            engine=record["engine"],
+            models=record["models"],
             saved_id=saved_id,
         )
 
@@ -433,6 +473,8 @@ class SavedOutputOut(BaseModel):
     audio_url: str
     record_url: str
     download_name: str
+    engine: str
+    models: list[str]
 
     @classmethod
     def of(cls, saved: SavedOutput) -> "SavedOutputOut":
@@ -449,6 +491,9 @@ class SavedOutputOut(BaseModel):
             audio_url=f"/saved/{saved.id}/audio",
             record_url=f"/saved/{saved.id}/record",
             download_name=saved.audio_file,
+            # Records from before v1.1.0 don't say; everything ran on this Mac then.
+            engine=record.get("engine", LOCAL),
+            models=record.get("models", []),
         )
 
 
@@ -495,9 +540,10 @@ def create_app(
     engines: Engines | None = None,
     default_emotions_file: Path = DEFAULT_EMOTIONS_FILE,
     freesound: Freesound | None = None,
+    cloud: Cloud | None = None,
 ) -> FastAPI:
-    """The app, on the given engines and Freesound client (the real ones unless a test passes
-    fakes).
+    """The app, on the given engines, Freesound client and HailIQ client (the real ones unless a
+    test passes fakes).
 
     Raises ConfigError, or DefaultEmotionsError for a broken Default emotion set file.
     """
@@ -535,6 +581,11 @@ def create_app(
             key_hint=f"{config_path} as freesound_api_key (or the {FREESOUND_KEY_ENV} "
             "environment variable)",
         )
+    if cloud is None:
+        cloud = HailIQClient(
+            lambda: hailiq_settings(config_path),
+            key_hint=f"{config_path} as hailiq_key (or the {HAILIQ_KEY_ENV} environment variable)",
+        )
     app.state.jobs = jobs
     app.state.models = models
 
@@ -560,15 +611,68 @@ def create_app(
             raise HTTPException(404, f"no job {job_id}; it may have finished long ago")
         return job
 
+    def chosen_models(
+        engine: Annotated[Literal["local", "free", "paid"], Query()] = "local",
+    ) -> ModelManager | CloudModels:
+        """What a job runs on: this Mac unless the request itself names a cloud engine.
+
+        Args:
+            engine: The `engine` query parameter.
+
+        Returns:
+            The model manager, or its cloud counterpart.
+
+        Raises:
+            HTTPException: 503 when a cloud engine is asked for without a HailIQ key.
+        """
+        if engine == LOCAL:
+            return models
+        if not cloud.is_set_up():
+            raise HTTPException(
+                503, f"the cloud engines need a HailIQ key; put one in {config_path} as hailiq_key"
+            )
+        return CloudModels(cloud, engine)
+
+    Chosen = Annotated[ModelManager | CloudModels, Depends(chosen_models)]
+
+    def check_exaggeration(chosen: ModelManager | CloudModels, emotion: str, value: float) -> None:
+        """Refuse a value the engine can't speak at, before the job starts and costs anything.
+
+        Args:
+            chosen: What the job runs on.
+            emotion: The preset, for the message.
+            value: Its exaggeration.
+
+        Raises:
+            HTTPException: 409 when the value is too high.
+        """
+        if value > chosen.max_exaggeration:
+            raise HTTPException(
+                409,
+                f"the cloud engines take exaggeration up to {chosen.max_exaggeration:g}, and "
+                f"{emotion} is set to {value:g}; lower it, or use On this Mac",
+            )
+
+    @app.get("/engines")
+    def list_engines() -> list[EngineOut]:
+        """The engines to offer. Without a HailIQ key that is only this Mac, and nothing is
+        sent; with one, HailIQ is asked which cloud engines it has models for."""
+        offered = [LOCAL, FREE, PAID] if cloud.is_set_up() else [LOCAL]
+        missing = cloud.missing() if len(offered) > 1 else {}
+        return [
+            EngineOut(id=e, label=ENGINES[e][0], note=ENGINES[e][1], problem=missing.get(e))
+            for e in offered
+        ]
+
     @app.get("/emotions/defaults")
     def list_default_emotions() -> list[DefaultEmotionOut]:
         """The Default emotion set: each emotion's sample sentence and starting values."""
         return [DefaultEmotionOut.model_validate(emotion) for emotion in default_emotions]
 
     @app.post("/voices/design", status_code=202)
-    def design_voice(request: DesignRequest) -> JobStarted:
+    def design_voice(request: DesignRequest, chosen: Chosen) -> JobStarted:
         """Start designing a Draft voice: the neutral clip, then every default Emotion preset."""
-        work = design_draft_voice(drafts, models, default_emotions, request.description)
+        work = design_draft_voice(drafts, chosen, default_emotions, request.description)
         return JobStarted(job_id=jobs.start("voice design", work).id)
 
     def find_draft(draft_id: str) -> Draft:
@@ -616,7 +720,9 @@ def create_app(
         target_real = os.path.realpath(path)
         if os.path.commonpath([base_real, target_real]) != base_real:
             raise HTTPException(404, "Invalid file path")
-        return FileResponse(target_real, media_type="audio/wav", headers={"Cache-Control": "no-cache"})
+        return FileResponse(
+            target_real, media_type="audio/wav", headers={"Cache-Control": "no-cache"}
+        )
 
     @app.get("/voices")
     def list_voices() -> list[VoiceOut]:
@@ -642,7 +748,7 @@ def create_app(
         return wav(clip)
 
     @app.post("/voices/{voice_id}/presets", status_code=202)
-    def add_preset(voice_id: str, request: AddPresetRequest) -> JobStarted:
+    def add_preset(voice_id: str, request: AddPresetRequest, chosen: Chosen) -> JobStarted:
         """Design a custom Emotion preset as a pending take. Values start from neutral's."""
         voice = find_voice(voice_id)
         if request.name in voice.presets:
@@ -650,7 +756,7 @@ def create_app(
         neutral = voice.presets[NEUTRAL]
         work = design_pending_take(
             library,
-            models,
+            chosen,
             voice_id,
             request.name,
             request.sample or GENERIC_SAMPLE,
@@ -660,7 +766,7 @@ def create_app(
         return JobStarted(job_id=jobs.start("voice design", work).id)
 
     @app.post("/voices/{voice_id}/presets/{emotion}/regenerate", status_code=202)
-    def regenerate_saved(voice_id: str, emotion: str) -> JobStarted:
+    def regenerate_saved(voice_id: str, emotion: str, chosen: Chosen) -> JobStarted:
         """Design a new clip for a preset, as a pending take. The neutral clip is locked."""
         voice = find_voice(voice_id)
         find_preset(voice, emotion)
@@ -668,16 +774,19 @@ def create_app(
             raise HTTPException(409, "the neutral Reference clip is locked once the Voice is saved")
         preset = voice.presets[emotion]
         work = design_pending_take(
-            library, models, voice_id, emotion, preset.sample, preset.exaggeration, preset.cfg
+            library, chosen, voice_id, emotion, preset.sample, preset.exaggeration, preset.cfg
         )
         return JobStarted(job_id=jobs.start("voice design", work).id)
 
     @app.post("/voices/{voice_id}/presets/{emotion}/retune", status_code=202)
-    def retune_saved(voice_id: str, emotion: str, request: RetuneRequest) -> JobStarted:
+    def retune_saved(
+        voice_id: str, emotion: str, request: RetuneRequest, chosen: Chosen
+    ) -> JobStarted:
         """Hear a preset at new values, as a pending take; accepting it keeps the values."""
         find_preset(find_voice(voice_id), emotion)
+        check_exaggeration(chosen, emotion, request.exaggeration)
         work = retune_saved_preset(
-            library, models, voice_id, emotion, request.exaggeration, request.cfg
+            library, chosen, voice_id, emotion, request.exaggeration, request.cfg
         )
         return JobStarted(job_id=jobs.start("retune", work).id)
 
@@ -740,27 +849,28 @@ def create_app(
         return FileResponse(target_real, media_type="audio/wav")
 
     @app.post("/voices/drafts/{draft_id}/presets/{emotion}/regenerate", status_code=202)
-    def regenerate(draft_id: str, emotion: str) -> JobStarted:
+    def regenerate(draft_id: str, emotion: str, chosen: Chosen) -> JobStarted:
         """Design a new take of one preset, or of the neutral clip; the others stay as they are."""
         find_emotion(find_draft(draft_id), emotion)
-        work = regenerate_preset(drafts, models, draft_id, emotion)
+        work = regenerate_preset(drafts, chosen, draft_id, emotion)
         return JobStarted(job_id=jobs.start("voice design", work).id)
 
     @app.post("/voices/drafts/{draft_id}/presets/{emotion}/retune", status_code=202)
-    def retune(draft_id: str, emotion: str, request: RetuneRequest) -> JobStarted:
+    def retune(draft_id: str, emotion: str, request: RetuneRequest, chosen: Chosen) -> JobStarted:
         """Hear a preset at new exaggeration and cfg values, which become its values."""
         draft = find_draft(draft_id)
         find_emotion(draft, emotion)
         if emotion not in draft.presets:
             raise HTTPException(409, f"the {emotion} preset has no clip yet; regenerate it first")
-        work = retune_preset(drafts, models, draft_id, emotion, request.exaggeration, request.cfg)
+        check_exaggeration(chosen, emotion, request.exaggeration)
+        work = retune_preset(drafts, chosen, draft_id, emotion, request.exaggeration, request.cfg)
         return JobStarted(job_id=jobs.start("retune", work).id)
 
     @app.post("/voices/drafts/{draft_id}/redesign", status_code=202)
-    def redesign(draft_id: str, request: DesignRequest) -> JobStarted:
+    def redesign(draft_id: str, request: DesignRequest, chosen: Chosen) -> JobStarted:
         """Change the description, then design a new take of every preset from it."""
         find_draft(draft_id)
-        work = redesign_draft_voice(drafts, models, draft_id, request.description)
+        work = redesign_draft_voice(drafts, chosen, draft_id, request.description)
         return JobStarted(job_id=jobs.start("voice design", work).id)
 
     @app.put("/voices/drafts/{draft_id}/presets/{emotion}")
@@ -909,16 +1019,18 @@ def create_app(
         return ScriptCheckOut.of(checked_script(request)[1])
 
     @app.post("/scripts/generate", status_code=202)
-    def generate(request: ScriptRequest) -> JobStarted:
+    def generate(request: ScriptRequest, chosen: Chosen) -> JobStarted:
         """Check the Script, then start a job that renders it into one Output. A rejected
         Script is a 422 (the same body as the check) and starts no job."""
         voice, result = checked_script(request)
+        for emotion in dict.fromkeys(s.emotion for s in result.segments if s.kind == SPEECH):
+            check_exaggeration(chosen, emotion, voice.presets[emotion].exaggeration)
         try:
             prepared = prepare(result, voice, library, sounds)
         except ScriptChanged as changed:
             raise HTTPException(409, f"{changed}; check the Script again") from None
         try:
-            job = jobs.start("script", generate_output(prepared, models, outputs))
+            job = jobs.start("script", generate_output(prepared, chosen, outputs))
         except BaseException:
             prepared.discard()
             raise

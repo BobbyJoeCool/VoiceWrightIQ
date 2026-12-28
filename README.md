@@ -1,6 +1,6 @@
 # Voicewright
 
-Design a voice from a description, then have it read your Scripts, with emotions and sound effects, into one finished WAV. Everything runs locally on a Mac, using free and open-source AI models, and generation works offline.
+Design a voice from a description, then have it read your Scripts, with emotions and sound effects, into one finished WAV. It runs locally on a Mac by default, using free and open-source AI models, and generation works offline. If you choose to, it can also design and speak in the cloud.
 
 ![The Scripts area: a tagged Script with an emotion change and a sound, and the finished Output playing](docs/media/scripts-area.png)
 
@@ -18,9 +18,9 @@ Thunder: ["Huge Thunder Crack [XY + MS]"](https://freesound.org/people/-CASK-/so
 
 | | |
 |---|---|
-| **Implemented** | Voice design from a text description (Qwen3-TTS VoiceDesign), speech and voice cloning (Chatterbox on MLX), take-by-take review with regenerate/retune/roll back, a Freesound-backed sound library with credits and licenses, a tagged Script editor with a whole-script check, rendering to one WAV, and saved Outputs. |
-| **Tested** | 400 unit tests (`.venv/bin/pytest`); 66 browser end-to-end tests that drive every area of the page on fake models (`.venv/bin/pytest tests/e2e`, Playwright); an offline smoke test with the real models (`pytest -m smoke`); and a v1 QA pass ([`docs/qa-v1.md`](docs/qa-v1.md)) that checked all 61 user stories against the running app, mostly with a script driving headless Chrome and the rest (window launch, install, keyboard, drag and drop) by hand. The checks cover lengths, formats and playback, not how the audio sounds. |
-| **Planned** | Nothing scheduled after v1.0.0; changes are recorded in [`CHANGELOG.md`](CHANGELOG.md). |
+| **Implemented** | Voice design from a text description (Qwen3-TTS VoiceDesign), speech and voice cloning (Chatterbox on MLX), take-by-take review with regenerate/retune/roll back, a Freesound-backed sound library with credits and licenses, a tagged Script editor with a whole-script check, rendering to one WAV, saved Outputs, and optional cloud engines through [HailIQ](https://github.com/BobbyJoeCool/HailIQ). |
+| **Tested** | 435 unit tests (`.venv/bin/pytest`); 73 browser end-to-end tests that drive every area of the page on fake models (`.venv/bin/pytest tests/e2e`, Playwright); an offline smoke test with the real models (`pytest -m smoke`); and a v1 QA pass ([`docs/qa-v1.md`](docs/qa-v1.md)) that checked all 61 user stories against the running app, mostly with a script driving headless Chrome and the rest (window launch, install, keyboard, drag and drop) by hand. The checks cover lengths, formats and playback, not how the audio sounds. |
+| **Planned** | Nothing scheduled after v1.1.0; changes are recorded in [`CHANGELOG.md`](CHANGELOG.md). |
 
 ## What it does
 
@@ -28,6 +28,7 @@ Thunder: ["Huge Thunder Crack [XY + MS]"](https://freesound.org/people/-CASK-/so
 - **Sounds:** search Freesound from the page, preview each result and check its license, then add it to a local Sound library as standard WAV with its credit.
 - **Scripts:** write `[emotion]` and `{sound}` tags inline. Check lists every problem at once. Generate speaks each line with Chatterbox and assembles one WAV with short gaps and even volume.
 - **Outputs:** the last 5 to 10 Outputs are kept until restart. Save the ones you want, each with a JSON record of its Script, Voice, preset values, and sound credits.
+- **Cloud engines (optional):** design and speak through a self-hosted [HailIQ](https://github.com/BobbyJoeCool/HailIQ) gateway instead of on the Mac. Off until you add a key, and never used unless you pick it.
 - **Convert:** turn any audio or video file into the app's standard WAV.
 
 See [CHANGELOG.md](CHANGELOG.md) for what each version added.
@@ -86,9 +87,28 @@ In the Scripts area, pick a saved Voice and write a Script. `[angry]` switches e
 
 Through the API: `POST /scripts/check` and `POST /scripts/generate` take `{"voice_id": "...", "script": "..."}`. A rejected Script gets 422 with `missing_emotions`, `missing_sounds`, and `parse_errors`, and generating starts no job. `GET /outputs` and `GET /saved` list Outputs and Saved outputs, `POST /outputs/{id}/save` saves one, and `GET /settings` and `PUT /settings` read and change `output_cache_size`.
 
+### Cloud engines
+
+Designing and speaking can also run in the cloud through HailIQ, a self-hosted AI gateway. This is optional: without a key, nothing changes and nothing is sent.
+
+1. On a HailIQ with the `voice-design` and `voice-clone` aliases, make a key for Voicewright. Allow paid models on it to use Paid cloud, and give it a monthly budget.
+2. In the config file, set `hailiq_key` to that key and `hailiq_url` to HailIQ's address, ending in `/v1`. `HAILIQ_KEY` and `HAILIQ_URL` in the environment win over the file. No restart is needed.
+
+A **Run on** picker then appears in the Voices and Scripts areas:
+
+| Engine | Where your text and clips go |
+|---|---|
+| **On this Mac** (default) | Nowhere. |
+| **Free cloud** | A free provider, which may keep or train on them. Never costs money. |
+| **Paid cloud** | A provider that doesn't train on them. Uses HailIQ's paid credits. |
+
+An engine HailIQ has no suitable model for is listed as not available, with the reason in the picker's tooltip. A cloud job that fails says why and is never redone on another engine. Voices are kept on the Mac whichever engine made them, and either engine can speak them. Paid and Free cloud take exaggeration only up to 1, so a preset set higher has to be spoken on the Mac.
+
+Through the API, `GET /engines` lists the engines, and every route that starts a job takes `?engine=local`, `free`, or `paid`. A cloud engine without a key gets 503.
+
 ### Settings and data
 
-On first run the app writes a config file to `~/.config/voicewright/config.toml` (or wherever `--config` points) and creates the app data folder it names, `~/Voicewright` by default, with `voices`, `drafts`, `sounds`, `cache`, and `saved` subfolders. To move the data folder, set `data_folder` to a full path or one starting with `~`. The config file also holds the Output cache size (5 to 10) and your Freesound API key, so it is created readable only by you. Keep it out of git.
+On first run the app writes a config file to `~/.config/voicewright/config.toml` (or wherever `--config` points) and creates the app data folder it names, `~/Voicewright` by default, with `voices`, `drafts`, `sounds`, `cache`, and `saved` subfolders. To move the data folder, set `data_folder` to a full path or one starting with `~`. The config file also holds the Output cache size (5 to 10) and your Freesound and HailIQ keys, so it is created readable only by you. Keep it out of git.
 
 ## Develop
 

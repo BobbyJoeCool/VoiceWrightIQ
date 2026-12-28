@@ -10,7 +10,7 @@ Voicewright v1 is a local web app (a page served by a local FastAPI backend) wit
 - **Sounds:** a local Sound library. I search Freesound from inside the app, preview results, and pick one; the app downloads and converts it and keeps its license and attribution.
 - **Scripts:** I pick one Voice, paste a Script such as `[angry] I hate you! (scream) {explosion}`, and generate. The app checks the whole Script first and rejects it, listing every missing emotion and sound, before spending minutes on generation. It then renders each Segment, assembles one WAV Output, and plays it. Outputs are temporary unless I save them; a Saved output keeps a record of the Script, Voice, preset values, and sound credits.
 
-Vocal effects such as `(laugh)` are parsed and skipped with a warning; no model passed the vocal-effects spike well enough for v1. Everything except the Freesound search runs offline. Terms follow `GLOSSARY.md`; the design is in `docs/design.md`.
+Vocal effects such as `(laugh)` are parsed and skipped with a warning; no model passed the vocal-effects spike well enough for v1. Everything except the Freesound search runs offline. (Since v1.1.0 the user can also choose a cloud Engine; see "Added in v1.1.0" at the end.) Terms follow `GLOSSARY.md`; the design is in `docs/design.md`.
 
 ## User Stories
 
@@ -183,3 +183,15 @@ Step 0.2 (results in `docs/design.md` Open questions and tests):
 - Freesound licenses vary per sound; the credits in Saved output sidecars exist so outputs can be shared with correct attribution.
 - The Python environment must be 3.11 or 3.12 (chatterbox-mlx requires below 3.13).
 - The real speech model uses about 14–16GB, which is why the one-model-at-a-time rule and one-job-at-a-time rule exist.
+
+## Added in v1.1.0: cloud Engines
+
+Designing and speaking can run in the cloud through HailIQ (ADR `docs/adr/0004-cloud-engines-through-hailiq.md`). User story 59 still holds: this Mac is the default, and generation there needs no connection.
+
+- The user picks the Engine on the page: this Mac, Free cloud, or Paid cloud. The picker appears only when a HailIQ key is set, and the page remembers the choice.
+- Every request that starts a job names its Engine with `?engine=`; the default is `local`. A cloud Engine without a key returns HTTP 503 and starts no job.
+- A failed cloud job reports why. It is never redone on another Engine.
+- Free cloud never calls a paid model. Paid cloud uses only providers that don't train on what they are sent.
+- Cloud speech takes exaggeration up to 1. A higher value returns HTTP 409 before anything is sent.
+- Takes, presets, Outputs, and Saved output sidecars record `engine` and the model or models used. Files from before v1.1.0 have neither and still load.
+- `hailiq_url` and `hailiq_key` live in the config file; `HAILIQ_URL` and `HAILIQ_KEY` win over it.

@@ -39,6 +39,8 @@ def instruction(description: str, emotion: str | None) -> str:
 
 
 class QwenVoiceDesign:
+    model = WEIGHTS  # recorded with the clips it designs
+
     def __init__(self, model):
         self._model = model
 

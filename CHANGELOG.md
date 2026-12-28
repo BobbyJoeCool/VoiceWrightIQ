@@ -4,6 +4,30 @@ All notable changes to Voicewright are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — 2026-12-27
+
+Design and speak Voices in the cloud, for when the Mac is busy or short on memory. This
+Mac is still the default, and without a HailIQ key nothing about the app changes.
+
+### Added
+
+- **Cloud engines.** With a [HailIQ](https://github.com/BobbyJoeCool/HailIQ) key in the
+  config file, a "Run on" picker offers this Mac, Free cloud, and Paid cloud for designing
+  Voices and generating Scripts. It says what each one does with your text and clips, and
+  why one can't be used right now.
+- **No silent switching.** A cloud job that fails says why. It is never redone on another
+  engine.
+- **Which engine made it.** Takes, presets, Outputs, and Saved outputs record the engine
+  and model that made them, and the page marks Outputs spoken in the cloud.
+- **Settings.** `hailiq_url` and `hailiq_key` in the config file, or `HAILIQ_URL` and
+  `HAILIQ_KEY` in the environment.
+- **API.** `GET /engines` lists the engines, and every route that starts a job takes
+  `?engine=local`, `free`, or `paid`.
+
+### Changed
+
+- A voice design that fails before its first clip no longer leaves an empty Draft voice.
+
 ## [1.0.0] — 2026-11-13
 
 The first release: a local web app that designs custom voices, keeps a library of
@@ -57,4 +81,5 @@ sound effects, and turns tagged Scripts into finished audio, all on a Mac.
 
 - Vocal effects such as `(laugh)` are recognized in a Script but skipped with a warning.
 
+[1.1.0]: https://github.com/BobbyJoeCool/Voicewright/releases/tag/v1.1.0
 [1.0.0]: https://github.com/BobbyJoeCool/Voicewright/releases/tag/v1.0.0

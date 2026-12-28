@@ -3,15 +3,19 @@ import os
 from pathlib import Path
 
 import pytest
-from fakes import FakeEngines, FakeFreesound
+from fakes import FakeCloud, FakeEngines, FakeFreesound
 from fastapi.testclient import TestClient
 
 from voicewright.app import create_app
+from voicewright.config import HAILIQ_KEY_ENV, HAILIQ_URL_ENV
 from voicewright.engines import NO_MODELS
 
 # No test loads a real model, even with the speech extra installed: this reaches every app the
 # tests start, in-process or as the installed `voicewright` command. The smoke tests opt back in.
 os.environ[NO_MODELS] = "1"
+# Nor does one reach a real HailIQ, whatever this machine is set up with.
+for name in (HAILIQ_KEY_ENV, HAILIQ_URL_ENV):
+    os.environ.pop(name, None)
 
 E2E_FOLDER = Path(__file__).parent / "e2e"
 
@@ -62,14 +66,21 @@ def write_config(config_path, data_folder):
     return write
 
 
-def run_app(config_path, fakes: FakeEngines | None = None, freesound=None):
+def run_app(config_path, fakes: FakeEngines | None = None, freesound=None, cloud=None):
     """The FastAPI app built from this config, run in-process (no server, no port).
 
     Always on fake engines: no test loads a real model. Freesound is the fake too unless a test
     passes a real client (pointed at a local stand-in server, never the internet).
     """
     engines = (fakes or FakeEngines()).engines()
-    return TestClient(create_app(config_path, engines, freesound=freesound or FakeFreesound()))
+    return TestClient(
+        create_app(
+            config_path,
+            engines,
+            freesound=freesound or FakeFreesound(),
+            cloud=cloud or FakeCloud(),
+        )
+    )
 
 
 @pytest.fixture
@@ -85,9 +96,15 @@ def freesound():
 
 
 @pytest.fixture
-def client(write_config, fakes, freesound):
+def cloud():
+    """The fake HailIQ the `client` app uses: off until a test sets `set_up`."""
+    return FakeCloud()
+
+
+@pytest.fixture
+def client(write_config, fakes, freesound, cloud):
     """The app running in-process against a fresh temp data folder, on fake engines."""
-    with run_app(write_config(), fakes, freesound) as client:
+    with run_app(write_config(), fakes, freesound, cloud) as client:
         yield client
 
 

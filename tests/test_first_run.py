@@ -15,7 +15,14 @@ def test_first_run_writes_a_config_with_every_setting(start, config_path, tmp_pa
 
     assert config_path.is_file()
     config = tomllib.loads(config_path.read_text())
-    assert set(config) == {"data_folder", "output_cache_size", "freesound_api_key"}
+    assert set(config) == {
+        "data_folder",
+        "output_cache_size",
+        "freesound_api_key",
+        "hailiq_url",
+        "hailiq_key",
+    }
+    assert config["hailiq_key"] == "", "no cloud engine until the user adds a key"
     assert 5 <= config["output_cache_size"] <= 10
     assert config["freesound_api_key"] == ""
 
@@ -67,6 +74,8 @@ def test_an_empty_config_left_by_an_interrupted_first_run_is_rewritten(
         "data_folder",
         "output_cache_size",
         "freesound_api_key",
+        "hailiq_url",
+        "hailiq_key",
     }
 
 

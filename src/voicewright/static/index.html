@@ -63,7 +63,7 @@
       <button type="button" id="theme-toggle" class="icon-button ghost" aria-label="Switch between light and dark">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
-      <span class="local-note">Runs on your Mac. Generation works offline.</span>
+      <span class="local-note" id="local-note">Runs on your Mac. Generation works offline.</span>
     </div>
   </aside>
 
@@ -72,6 +72,11 @@
       <div>
         <h1 id="area-title">Voices</h1>
         <p class="area-blurb" id="area-blurb">Design a Voice, gather sounds, then write a Script and hear it.</p>
+      </div>
+      <div id="engine" class="engine" hidden>
+        <label for="engine-choice">Run on</label>
+        <select id="engine-choice" aria-describedby="engine-note"></select>
+        <p id="engine-note" class="engine-note"></p>
       </div>
       <div id="job" role="status" aria-live="polite" hidden>
         <span class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
