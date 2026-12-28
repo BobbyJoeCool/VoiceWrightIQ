@@ -1,6 +1,6 @@
 """The cloud engines: designing and speaking Voices through HailIQ, a self-hosted AI gateway.
 
-HailIQ holds the provider keys and picks the model; Voicewright holds only HailIQ's address and
+HailIQ holds the provider keys and picks the model; VoiceWrightIQ holds only HailIQ's address and
 its own key. CloudModels has the ModelManager's shape, so every job runs on either one. The
 clips come back as standard WAV and are kept on this Mac like any other, so a Voice designed in
 the cloud can be spoken here, and the other way round.
@@ -31,7 +31,7 @@ LOCAL = "local"
 FREE = "free"
 PAID = "paid"
 
-# The HailIQ aliases Voicewright asks for, by the kind HailIQ lists them under.
+# The HailIQ aliases VoiceWrightIQ asks for, by the kind HailIQ lists them under.
 DESIGN_ALIAS = "voice-design"
 CLONE_ALIAS = "voice-clone"
 ALIASES = {"design": DESIGN_ALIAS, "clone": CLONE_ALIAS}
@@ -329,7 +329,7 @@ def joined_wav(wavs: list[bytes], cut_off_at: float | None = None) -> bytes:
         parts = []
     # An AudioSegment with no sound in it is false. One silent gap would lose part of the text.
     if not parts or not all(parts):
-        raise CloudUnavailable("HailIQ sent back audio Voicewright can't read")
+        raise CloudUnavailable("HailIQ sent back audio VoiceWrightIQ can't read")
     if cut_off_at is not None and any(part.duration_seconds >= cut_off_at for part in parts):
         raise CloudUnavailable(
             "a line took longer to say than the cloud model allows, so its end was cut off; "
@@ -368,7 +368,7 @@ class HailIQClient:
         """Remember where to find the settings; nothing is sent yet.
 
         Args:
-            settings: Gives HailIQ's base URL, empty when it can't be known, and Voicewright's
+            settings: Gives HailIQ's base URL, empty when it can't be known, and VoiceWrightIQ's
                 key, empty when there is none.
             key_hint: Where the user can change the key, for messages.
         """
@@ -411,14 +411,14 @@ class HailIQClient:
         except CloudUnavailable as error:
             return dict.fromkeys(ROUTES, str(error))
         except (ValueError, KeyError, TypeError, AttributeError):
-            return dict.fromkeys(ROUTES, "HailIQ sent a reply Voicewright can't read")
+            return dict.fromkeys(ROUTES, "HailIQ sent a reply VoiceWrightIQ can't read")
         missing = {
             engine: f"HailIQ has no {engine} model for designing and speaking Voices"
             for engine, there in offered.items()
             if not there
         }
         if not paid_allowed:
-            missing.setdefault(PAID, "HailIQ doesn't allow paid models for Voicewright's key")
+            missing.setdefault(PAID, "HailIQ doesn't allow paid models for VoiceWrightIQ's key")
         return missing
 
     def design(self, route: Route, description: str, text: str) -> CloudAudio:
@@ -523,7 +523,7 @@ class HailIQClient:
             )
         if not url:
             raise CloudUnavailable(
-                "Voicewright's config file has a mistake in it, so HailIQ's address is unknown"
+                "VoiceWrightIQ's config file has a mistake in it, so HailIQ's address is unknown"
             )
         # Checked here because the error for a bad header would quote the key.
         if not re.fullmatch(r"[!-~]+", key):
@@ -564,7 +564,7 @@ class HailIQClient:
             One sentence without its full stop.
         """
         if error.code == 401:
-            return f"HailIQ refused Voicewright's key; check {self._key_hint}"
+            return f"HailIQ refused VoiceWrightIQ's key; check {self._key_hint}"
         try:
             said = str(json.loads(error.read(64 * 1024))["error"]["message"]).strip().rstrip(".")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
@@ -576,7 +576,7 @@ def form_body(fields: dict[str, str], reference: bytes) -> tuple[bytes, str]:
     """Write a multipart form with text fields and one WAV file named `reference`.
 
     Args:
-        fields: Text fields. The names are Voicewright's own, so they need no escaping.
+        fields: Text fields. The names are VoiceWrightIQ's own, so they need no escaping.
         reference: The WAV file.
 
     Returns:

@@ -1,4 +1,4 @@
-# Voicewright
+# VoiceWrightIQ
 
 Text-to-speech studio that runs on the user's Mac, or in the cloud when they choose it: users build reusable voices, then turn tagged scripts into finished audio.
 

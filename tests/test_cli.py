@@ -16,7 +16,7 @@ from voicewright import cli
 from voicewright.cli import app_window_command, has_voicewright_title, open_page
 
 # The installed console script, so a broken [project.scripts] entry fails these tests.
-VOICEWRIGHT = Path(sys.executable).parent / "voicewright"
+VOICEWRIGHT = Path(sys.executable).parent / "voicewrightiq"
 
 
 def free_port() -> int:
@@ -43,7 +43,7 @@ def browser_log(tmp_path):
 
 @pytest.fixture
 def run_voicewright(tmp_path, browser_log):
-    """Start the `voicewright` command with a temp HOME and a stand-in browser."""
+    """Start the `voicewrightiq` command with a temp HOME and a stand-in browser."""
     browser = tmp_path / "browser.sh"
     browser.write_text(f'#!/bin/sh\necho "$1" >> "{browser_log}"\n')
     browser.chmod(0o755)
@@ -127,7 +127,7 @@ def start_running(run_voicewright, *args):
     for _ in range(3):
         port = free_port()
         app = run_voicewright(*args, "--port", str(port))
-        if "Voicewright is running at" in first_stdout_line(app):
+        if "VoiceWrightIQ is running at" in first_stdout_line(app):
             return app, port
         app.kill()
         app.communicate()
@@ -224,7 +224,7 @@ def test_a_second_launch_opens_the_running_app(run_voicewright, browser_log):
     stdout, _ = finish(second)
 
     assert second.returncode == 0
-    assert "Voicewright is already running at" in stdout
+    assert "VoiceWrightIQ is already running at" in stdout
     assert wait_for_opens(browser_log, 2) == [f"http://127.0.0.1:{port}/"] * 2
 
 
@@ -240,7 +240,7 @@ def test_a_port_taken_by_another_program_is_reported(run_voicewright, address):
         assert_fails_with_a_plain_message(app, f"port {port} is in use", "--port")
 
 
-@pytest.mark.parametrize("below_the_link", ["", "Voicewright"])
+@pytest.mark.parametrize("below_the_link", ["", "VoiceWrightIQ"])
 def test_a_data_folder_linked_to_a_missing_target_is_reported(
     launch_with_data_folder, tmp_path, below_the_link
 ):
@@ -389,8 +389,8 @@ class PageInChunks:
 @pytest.mark.parametrize(
     "body, is_voicewright",
     [
-        pytest.param(b"<title>Voicewright</title>" + b"x" * 100, True, id="title-at-the-top"),
-        pytest.param(b"x" * 70 * 1024 + b"<title>Voicewright</title>", False, id="title-past-64k"),
+        pytest.param(b"<title>VoiceWrightIQ</title>" + b"x" * 100, True, id="title-at-the-top"),
+        pytest.param(b"x" * 71_680 + b"<title>VoiceWrightIQ</title>", False, id="title-past-64k"),
     ],
 )
 def test_the_probe_reads_only_the_top_of_a_page(body, is_voicewright):
@@ -415,7 +415,7 @@ def test_a_second_launch_naming_the_default_config_opens_the_running_app(
     stdout, _ = finish(second)
 
     assert second.returncode == 0
-    assert "Voicewright is already running at" in stdout
+    assert "VoiceWrightIQ is already running at" in stdout
     assert wait_for_opens(browser_log, 2) == [f"http://127.0.0.1:{port}/"] * 2
 
 
@@ -642,3 +642,13 @@ def test_a_browser_that_will_not_start_falls_back_to_a_tab(launches, monkeypatch
     open_page("http://x/")
 
     assert launches == [("tab", "http://x/")]
+
+
+def test_the_command_from_before_the_rename_still_works():
+    """`voicewright`, the command's old name, runs the same program (#55)."""
+    old = subprocess.run(
+        [VOICEWRIGHT.with_name("voicewright"), "--help"], capture_output=True, text=True, timeout=30
+    )
+
+    assert old.returncode == 0
+    assert "Start VoiceWrightIQ" in old.stdout

@@ -11,7 +11,7 @@ from voicewright.config import HAILIQ_KEY_ENV, HAILIQ_URL_ENV
 from voicewright.engines import NO_MODELS
 
 # No test loads a real model, even with the speech extra installed: this reaches every app the
-# tests start, in-process or as the installed `voicewright` command. The smoke tests opt back in.
+# tests start, in-process or as the installed `voicewrightiq` command. The smoke tests opt back in.
 os.environ[NO_MODELS] = "1"
 # Nor does one reach a real HailIQ, whatever this machine is set up with.
 for name in (HAILIQ_KEY_ENV, HAILIQ_URL_ENV):

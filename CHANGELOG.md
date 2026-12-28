@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Voicewright are recorded here. The format follows
+All notable changes to VoiceWrightIQ (called Voicewright before 1.1.0) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
@@ -26,6 +26,8 @@ Mac is still the default, and without a HailIQ key nothing about the app changes
 
 ### Changed
 
+- **New name: VoiceWrightIQ.** The command is now `voicewrightiq`; `voicewright` still works.
+  The config file, the data folder and saved Voices stay where they are.
 - A voice design that fails before its first clip no longer leaves an empty Draft voice.
 
 ## [1.0.0] — 2026-11-13

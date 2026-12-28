@@ -134,7 +134,7 @@ def not_available(model: str, reason: str) -> Callable[[], LargeModel]:
 
 
 def default_engines() -> Engines:
-    """The engines a plain `voicewright` runs on."""
+    """The engines a plain `voicewrightiq` runs on."""
     if models_turned_off():
         off = f"models are turned off by {NO_MODELS}"
         return Engines(

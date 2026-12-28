@@ -126,7 +126,7 @@ def add_thunder(client: TestClient, key: str, data_folder: Path, tmp_path: Path)
         return f"Freesound {pick['id']}"
     wav = tmp_path / "tone.wav"
     convert(FIXTURES / "tone.flac", wav)
-    credit = Credit("tone", "Voicewright tests", "CC0", "tests/fixtures/tone.flac", "Test tone")
+    credit = Credit("tone", "VoiceWrightIQ tests", "CC0", "tests/fixtures/tone.flac", "Test tone")
     SoundLibrary(data_folder / "sounds").add("thunder", wav, credit)
     return "a local test tone (no Freesound key)"
 

@@ -152,7 +152,7 @@ def test_a_cloud_failure_is_reported_and_nothing_else_is_tried(client, on, fakes
 
 def test_a_design_refused_at_the_first_clip_leaves_no_empty_draft(client, on):
     """There would be nothing in it to resume."""
-    on.fail = CloudUnavailable("HailIQ refused Voicewright's key")
+    on.fail = CloudUnavailable("HailIQ refused VoiceWrightIQ's key")
 
     assert (
         run_job(client, "/voices/design?engine=paid", {"description": LOOKS})["state"] == "failed"

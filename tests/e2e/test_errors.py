@@ -65,7 +65,7 @@ def test_losing_the_app_says_so_instead_of_failing_silently(vw: Page):
     vw.get_by_role("button", name="Design", exact=True).click()
 
     expect(vw.locator('[data-error-for="design"]')).to_have_text(
-        "Can't reach Voicewright; is it still running?"
+        "Can't reach VoiceWrightIQ; is it still running?"
     )
     expect(vw.get_by_role("button", name="Design", exact=True)).to_be_enabled()
 

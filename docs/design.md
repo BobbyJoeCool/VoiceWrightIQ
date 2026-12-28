@@ -1,4 +1,4 @@
-# Voicewright: Design Doc
+# VoiceWrightIQ: Design Doc
 
 *Local text-to-speech app with custom voices, inline emotion tags, and sound effects.*
 
@@ -244,6 +244,8 @@ Library notes from the spikes, for the real engines:
 - Measured in step 1.4 on the M2 (1.3.1): the speech model loads in about 12 seconds and the app's footprint is about 5 GB, well under the 14 to 16 GB planned for. A 120-word passage comes out at 22 to 29 seconds (about 4.4 words a second, in both 1.0.6 and 1.3.1). With a robotic Reference clip (macOS `say`), a chunk sometimes ends early; to check with a designed clip once voice design exists (step 2.2).
 
 ## Future versions
+
+**v1.2.0, stock voices (#54):** browse the ready-made voices each provider offers through HailIQ, see what each one can do, and use them on Free cloud. The lists are read live from the providers' APIs where they have one, which HailIQ has to do first (BobbyJoeCool/HailIQ#70), because it holds the provider keys.
 
 Deferred from v1, planned for later:
 

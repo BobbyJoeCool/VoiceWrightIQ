@@ -4,7 +4,7 @@ I want to make finished audio clips, such as narration, character lines, and sho
 
 ## Solution
 
-Voicewright v1 is a local web app (a page served by a local FastAPI backend) with three areas:
+VoiceWrightIQ v1 is a local web app (a page served by a local FastAPI backend) with three areas:
 
 - **Voices:** describe a voice in words. The app designs a neutral Reference clip, then designs one Emotion preset for each emotion in the Default emotion set from the same description. I review each clip, regenerate or retune it, and accept the Draft voice into my library. Later I can add, retune, regenerate, or remove Emotion presets; the neutral clip and description stay locked.
 - **Sounds:** a local Sound library. I search Freesound from inside the app, preview results, and pick one; the app downloads and converts it and keeps its license and attribution.

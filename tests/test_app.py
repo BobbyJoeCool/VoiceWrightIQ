@@ -3,7 +3,7 @@ def test_home_serves_the_page(client):
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
-    assert "<title>Voicewright</title>" in response.text
+    assert "<title>VoiceWrightIQ</title>" in response.text
 
 
 def test_the_page_loads_the_voices_script(client):
@@ -73,7 +73,7 @@ def test_confirmations_use_the_page_dialog_not_the_browser_box(client):
         script = client.get(f"/static/{name}.js").text
         for box in ("alert(", "prompt(", "window.confirm("):
             assert box not in script, f"{name}.js uses the browser's {box}) box"
-        # Every confirm() call goes through the page's dialog: Voicewright.confirm, awaited.
+        # Every confirm() call goes through the page's dialog: VoiceWrightIQ.confirm, awaited.
         code = (line for line in script.splitlines() if not line.strip().startswith("//"))
         for line in code:
             if "confirm(" in line and "function confirmAction" not in line:

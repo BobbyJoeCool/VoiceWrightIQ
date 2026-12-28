@@ -173,7 +173,7 @@ def freesound_api_key(path: Path) -> str:
 
 
 def hailiq_settings(path: Path) -> tuple[str, str]:
-    """HailIQ's address and Voicewright's key: from the environment if set, else the config file.
+    """HailIQ's address and VoiceWrightIQ's key: from the environment if set, else the config file.
 
     Read each time they're needed, so a key added to the config file works without a restart.
 
@@ -205,7 +205,7 @@ def write_default_config(path: Path) -> None:
     with open(fd, "w", encoding="utf-8") as file:
         os.fchmod(fd, 0o600)
         file.write(
-            "# Voicewright settings. Keep this file out of git: "
+            "# VoiceWrightIQ settings. Keep this file out of git: "
             "it can hold your Freesound and HailIQ keys.\n"
             f"data_folder = {json.dumps(str(default_data_folder()))}\n"
             "# How many recent Outputs to keep before the oldest is removed (5 to 10).\n"
