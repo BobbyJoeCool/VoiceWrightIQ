@@ -11,11 +11,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same pull request replaces the run still going. Runs on main always finish,
-# so every commit there has a result.
+# A newer push to the same pull request replaces the run still going. Each push to main gets a
+# group of its own (its run id), so every commit there is tested even when several land at once.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   unit:
