@@ -19,7 +19,7 @@ Thunder: ["Huge Thunder Crack [XY + MS]"](https://freesound.org/people/-CASK-/so
 | | |
 |---|---|
 | **Implemented** | Voice design from a text description (Qwen3-TTS VoiceDesign), speech and voice cloning (Chatterbox on MLX), take-by-take review with regenerate/retune/roll back, a Freesound-backed sound library with credits and licenses, a tagged Script editor with a whole-script check, rendering to one WAV, saved Outputs, and optional cloud engines through [HailIQ](https://github.com/BobbyJoeCool/HailIQ). |
-| **Tested** | 453 unit tests (`.venv/bin/pytest`); 75 browser end-to-end tests that drive every area of the page on fake models (`.venv/bin/pytest tests/e2e`, Playwright); an offline smoke test with the real models (`pytest -m smoke`); and a v1 QA pass ([`docs/qa-v1.md`](docs/qa-v1.md)) that checked all 61 user stories against the running app, mostly with a script driving headless Chrome and the rest (window launch, install, keyboard, drag and drop) by hand. The checks cover lengths, formats and playback, not how the audio sounds. |
+| **Tested** | 456 unit tests (`.venv/bin/pytest`); 75 browser end-to-end tests that drive every area of the page on fake models (`.venv/bin/pytest tests/e2e`, Playwright), both run by GitHub Actions on every pull request and every push to `main`; an offline smoke test with the real models (`pytest -m smoke`); and a v1 QA pass ([`docs/qa-v1.md`](docs/qa-v1.md)) that checked all 61 user stories against the running app, mostly with a script driving headless Chrome and the rest (window launch, install, keyboard, drag and drop) by hand. The checks cover lengths, formats and playback, not how the audio sounds. |
 | **Planned** | Nothing scheduled after v1.1.0; changes are recorded in [`CHANGELOG.md`](CHANGELOG.md). |
 
 ## What it does
@@ -119,6 +119,8 @@ Before each commit, run the checks:
 ```
 
 Tests run the app in-process against a fresh temporary data folder, so they never touch your real config or data. Every engine is faked and no test loads a real model.
+
+GitHub Actions runs the same checks and the browser tests on every pull request and every push to `main` ([`ci.yml`](.github/workflows/ci.yml)). When a browser test fails there, the run keeps a Playwright trace to download, which replays the test step by step.
 
 The smoke tests load the real models. They render a short line and a 120-word passage, and design a whole Draft voice, then save the audio so you can listen. With a Freesound key set, one more searches Freesound and adds a sound to a temporary library. The full smoke test (`tests/smoke/test_full_smoke.py`) runs the whole flow. It adds a sound, then designs a Voice, accepts it, renders a tagged Script, and saves the Output, all with every connection off this machine refused. Memory pressure must stay out of the red throughout. It's slow and runs only on Apple Silicon, so it's left out of the default run:
 
