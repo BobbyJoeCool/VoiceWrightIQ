@@ -1,0 +1,65 @@
+# Lint and run the unit and browser tests on every pull request and every push to main.
+# Everything runs on the fake engines: no models, no API keys, no calls to outside services.
+# The smoke tests load real models, so they stay on the Mac (`pytest -m smoke -s`).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run still going. Runs on main always finish,
+# so every commit there has a result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to commit hashes so a moved tag can't change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # The audio converter runs ffmpeg.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # numpy and mlx are only for the tests of the code around the two models. Without them those
+      # tests skip themselves. The models' own packages need a Mac and aren't installed.
+      - run: pip install -e ".[dev]" numpy "mlx[cpu]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -rs
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -e ".[dev]"
+      - run: python -m playwright install --with-deps chromium
+      - run: pytest tests/e2e --tracing retain-on-failure --output "$GITHUB_WORKSPACE/test-results"
+      # A trace replays the failed test step by step: https://trace.playwright.dev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
